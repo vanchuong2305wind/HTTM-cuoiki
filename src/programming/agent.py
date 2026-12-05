@@ -1,0 +1,217 @@
+from typing import Any, Dict, List, Optional, Tuple
+
+from src.core.reflexion import BaseActor, BaseEvaluator, BaseReflector, ReflexionRunner
+from src.core.types import EvalResult, TrialRecord
+from src.llm.client import BaseLLMClient
+from src.programming.prompts import (
+    build_code_init_messages,
+    build_code_refine_messages,
+    build_code_reflection_messages,
+    build_test_gen_messages,
+)
+from src.programming.sandbox import (
+    extract_python_code,
+    filter_valid_tests,
+    run_ground_truth,
+    run_internal_tests,
+)
+
+
+class CodeActor(BaseActor):
+    def __init__(
+        self,
+        llm: BaseLLMClient,
+        use_test_generation: bool = True,
+        use_self_reflection: bool = True,
+        temperature: float = 0.0,
+        max_tokens: int = 1024,
+    ):
+        self.llm = llm
+        self.use_test_generation = use_test_generation
+        self.use_self_reflection = use_self_reflection
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+
+    def act(
+        self,
+        task: Dict[str, Any],
+        memory: List[str],
+        prev_trial: Optional[TrialRecord] = None,
+    ) -> Tuple[Any, str, int, int, float]:
+        prompt = task["prompt"]
+        entry_point = task["entry_point"]
+
+        if prev_trial is None:
+            messages = build_code_init_messages(prompt)
+        else:
+            messages = build_code_refine_messages(
+                prompt=prompt,
+                prev_code=prev_trial.output,
+                test_feedback=prev_trial.eval_result.feedback,
+                reflections=memory,
+                use_test_generation=self.use_test_generation,
+                use_self_reflection=self.use_self_reflection,
+            )
+
+        resp = self.llm.chat(messages, temperature=self.temperature, max_tokens=self.max_tokens)
+        code = extract_python_code(resp.content, prompt=prompt, entry_point=entry_point)
+        return {"raw_response": resp.content, "code": code}, code, resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
+
+
+class CodeUnitTestEvaluator(BaseEvaluator):
+    def __init__(self, use_test_generation: bool = True, timeout: float = 3.0):
+        self.use_test_generation = use_test_generation
+        self.timeout = timeout
+
+    def evaluate(self, task: Dict[str, Any], trajectory: Any, output: str) -> EvalResult:
+        if not self.use_test_generation:
+            # Table 3 "Test generation omission": without unit tests, agent cannot verify early exit
+            return EvalResult(passed=False, score=0.0, feedback="", details={"tests_used": 0})
+
+        tests = task.get("generated_tests", [])
+        all_passed, feedback, per_test = run_internal_tests(output, tests, timeout=self.timeout)
+        n_pass = sum(1 for item in per_test if item["passed"])
+        score = n_pass / len(per_test) if per_test else 0.0
+        return EvalResult(
+            passed=all_passed,
+            score=score,
+            feedback=feedback,
+            details={"tests_used": len(tests), "tests_passed": n_pass, "per_test": per_test},
+        )
+
+
+class CodeReflector(BaseReflector):
+    def __init__(
+        self,
+        llm: BaseLLMClient,
+        use_test_generation: bool = True,
+        temperature: float = 0.0,
+        max_tokens: int = 384,
+    ):
+        self.llm = llm
+        self.use_test_generation = use_test_generation
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+
+    def reflect(
+        self,
+        task: Dict[str, Any],
+        trajectory: Any,
+        output: str,
+        eval_result: EvalResult,
+        memory: List[str],
+    ) -> Tuple[str, int, int, float]:
+        messages = build_code_reflection_messages(
+            prompt=task["prompt"],
+            prev_code=output,
+            test_feedback=eval_result.feedback,
+            memory=memory,
+            use_test_generation=self.use_test_generation,
+        )
+        resp = self.llm.chat(messages, temperature=self.temperature, max_tokens=self.max_tokens)
+        return resp.content.strip(), resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
+
+
+class ProgrammingExperimentRunner:
+    """
+    Runs one programming problem under any of the 4 Table 3 configurations:
+      - base:           max_trials=1, use_test_generation=False, use_self_reflection=False
+      - no_test:        max_trials=T, use_test_generation=False, use_self_reflection=True
+      - no_reflection:  max_trials=T, use_test_generation=True,  use_self_reflection=False
+      - reflexion:      max_trials=T, use_test_generation=True,  use_self_reflection=True
+    """
+
+    def __init__(
+        self,
+        llm: BaseLLMClient,
+        max_trials: int = 3,
+        memory_capacity: int = 1,
+        use_test_generation: bool = True,
+        use_self_reflection: bool = True,
+        max_generated_tests: int = 6,
+        temperature: float = 0.0,
+        max_tokens: int = 1024,
+        test_timeout: float = 3.0,
+    ):
+        self.llm = llm
+        self.max_trials = max_trials
+        self.memory_capacity = memory_capacity
+        self.use_test_generation = use_test_generation
+        self.use_self_reflection = use_self_reflection
+        self.max_generated_tests = max_generated_tests
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+        self.test_timeout = test_timeout
+
+    def generate_tests(self, problem: Dict[str, Any]) -> Tuple[List[str], int, int, float]:
+        messages = build_test_gen_messages(
+            prompt=problem["prompt"],
+            entry_point=problem["entry_point"],
+            max_tests=self.max_generated_tests,
+        )
+        resp = self.llm.chat(messages, temperature=self.temperature, max_tokens=512)
+        tests = filter_valid_tests(
+            resp.content,
+            entry_point=problem["entry_point"],
+            max_tests=self.max_generated_tests,
+        )
+        return tests, resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
+
+    def solve(self, problem: Dict[str, Any]) -> Dict[str, Any]:
+        task = dict(problem)
+        test_p_tok = test_c_tok = 0
+        test_lat = 0.0
+        gen_tests: List[str] = []
+
+        if self.use_test_generation:
+            gen_tests, test_p_tok, test_c_tok, test_lat = self.generate_tests(problem)
+        task["generated_tests"] = gen_tests
+
+        actor = CodeActor(
+            llm=self.llm,
+            use_test_generation=self.use_test_generation,
+            use_self_reflection=self.use_self_reflection,
+            temperature=self.temperature,
+            max_tokens=self.max_tokens,
+        )
+        evaluator = CodeUnitTestEvaluator(
+            use_test_generation=self.use_test_generation,
+            timeout=self.test_timeout,
+        )
+        reflector = CodeReflector(
+            llm=self.llm,
+            use_test_generation=self.use_test_generation,
+            temperature=self.temperature,
+        )
+
+        runner = ReflexionRunner(
+            actor=actor,
+            evaluator=evaluator,
+            reflector=reflector,
+            max_trials=self.max_trials,
+            memory_capacity=self.memory_capacity,
+            use_self_reflection=self.use_self_reflection,
+            stop_on_pass=self.use_test_generation,
+        )
+        ep = runner.run(task_id=problem["task_id"], task=task)
+
+        # Single final ground-truth check (strictly Pass@1 compliant)
+        gt_passed, gt_error = run_ground_truth(ep.final_output, problem, timeout=5.0)
+        internal_passed = ep.trials[-1].eval_result.passed if ep.trials else False
+
+        return {
+            "task_id": problem["task_id"],
+            "entry_point": problem["entry_point"],
+            "benchmark": problem.get("benchmark", "humaneval"),
+            "generated_tests": gen_tests,
+            "num_generated_tests": len(gen_tests),
+            "internal_passed": internal_passed,
+            "gt_passed": gt_passed,
+            "gt_error": gt_error,
+            "num_trials": ep.num_trials,
+            "final_code": ep.final_output,
+            "total_prompt_tokens": ep.total_prompt_tokens + test_p_tok,
+            "total_completion_tokens": ep.total_completion_tokens + test_c_tok,
+            "test_gen_latency_ms": test_lat,
+            "trials": [tr.to_dict() for tr in ep.trials],
+        }
