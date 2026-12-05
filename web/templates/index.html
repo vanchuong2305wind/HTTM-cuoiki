@@ -10,13 +10,26 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-title">REFLEXION</span>
-        <span class="brand-sub">Verbal Reinforcement Learning — Shinn et al. (NeurIPS 2023)</span>
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <div class="brand-text">
+          <span class="brand-title">Reflexion Workbench</span>
+          <span class="brand-sub">Verbal Reinforcement Learning &middot; Shinn et al. (NeurIPS 2023)</span>
+        </div>
       </div>
+
       <nav class="nav-tabs" aria-label="Điều hướng chính">
-        <button class="nav-tab active" data-tab="runner">Thử nghiệm</button>
-        <button class="nav-tab" data-tab="results">Kết quả &amp; Đối chiếu</button>
-        <button class="nav-tab" data-tab="datasets">Dữ liệu</button>
+        <button type="button" class="nav-tab active" data-tab="runner">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>Thử nghiệm</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="results">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Kết quả &amp; Đối chiếu</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="datasets">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+          <span>Dữ liệu</span>
+        </button>
       </nav>
     </div>
   </header>
@@ -25,201 +38,298 @@
     <!-- TAB 1: INTERACTIVE RUNNER -->
     <section id="tab-runner" class="tab-panel active">
       <div class="workbench">
+        <!-- LEFT SIDEBAR -->
         <aside class="sidebar">
-          <div class="panel-heading">Cấu hình lượt chạy</div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">1. Chọn bài toán</span>
+              <div class="mini-actions">
+                <button type="button" id="btn-prev-task" class="icon-btn" title="Bài trước" aria-label="Bài trước">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <button type="button" id="btn-next-task" class="icon-btn" title="Bài kế tiếp" aria-label="Bài kế tiếp">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+                <button type="button" id="btn-random-task" class="icon-btn" title="Chọn ngẫu nhiên" aria-label="Chọn ngẫu nhiên">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+                </button>
+              </div>
+            </div>
 
-          <div class="field">
-            <label>Nhóm tác vụ</label>
             <div class="segmented" id="domain-switch">
-              <button type="button" class="seg-btn active" data-domain="programming">Lập trình</button>
-              <button type="button" class="seg-btn" data-domain="reasoning">Suy luận QA</button>
+              <button type="button" class="seg-btn active" data-domain="programming">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                <span>Lập trình</span>
+              </button>
+              <button type="button" class="seg-btn" data-domain="reasoning">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span>Suy luận QA</span>
+              </button>
+            </div>
+
+            <div id="prog-dataset-box" class="pill-group" role="group" aria-label="Tập dữ liệu lập trình">
+              <button type="button" class="pill-btn active" data-ds="humaneval">HumanEval <span class="count">164</span></button>
+              <button type="button" class="pill-btn" data-ds="mbpp">MBPP Test <span class="count">257</span></button>
+            </div>
+            <input type="hidden" id="prog-dataset" value="humaneval" />
+
+            <div class="toggle-row">
+              <label class="switch">
+                <input type="checkbox" id="use-custom" />
+                <span class="slider"></span>
+              </label>
+              <span class="toggle-label">Tự nhập đề bài tùy chỉnh</span>
+            </div>
+
+            <div id="preset-task-box">
+              <div class="search-input-wrap">
+                <svg class="ic search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="task-filter" placeholder="Tìm ID, tên hàm, câu hỏi..." />
+                <button type="button" id="btn-clear-filter" class="clear-btn hidden" title="Xóa bộ lọc" aria-label="Xóa bộ lọc">&times;</button>
+              </div>
+              <div id="task-list" class="task-list" role="listbox" aria-label="Danh sách bài toán"></div>
+              <input type="hidden" id="task-select" value="" />
+            </div>
+
+            <div id="custom-prog-box" class="hidden stack-sm">
+              <div class="field">
+                <label for="custom-entry">Tên hàm (entry_point)</label>
+                <input type="text" id="custom-entry" value="solve" />
+              </div>
+              <div class="field">
+                <label for="custom-prompt">Đặc tả hàm Python</label>
+                <textarea id="custom-prompt" rows="4" placeholder='def solve(nums: list[int]) -> int:&#10;    """Return ..."""'></textarea>
+              </div>
+              <div class="field">
+                <label for="custom-test">Assertion ground-truth (tùy chọn)</label>
+                <textarea id="custom-test" rows="2" placeholder="assert solve([1, 2]) == 3"></textarea>
+              </div>
+            </div>
+
+            <div id="custom-qa-box" class="hidden stack-sm">
+              <div class="field">
+                <label for="custom-question">Câu hỏi</label>
+                <textarea id="custom-question" rows="2" placeholder="Nhập câu hỏi suy luận nhiều bước..."></textarea>
+              </div>
+              <div class="field">
+                <label for="custom-answer">Đáp án chuẩn (Exact Match)</label>
+                <input type="text" id="custom-answer" placeholder="Đáp án ngắn" />
+              </div>
+              <div class="field">
+                <label for="custom-context">Ngữ cảnh (tùy chọn)</label>
+                <textarea id="custom-context" rows="3" placeholder="Đoạn văn chứa bằng chứng..."></textarea>
+              </div>
             </div>
           </div>
 
-          <div id="prog-dataset-box" class="field">
-            <label for="prog-dataset">Tập dữ liệu</label>
-            <select id="prog-dataset">
-              <option value="humaneval">HumanEval (Python - 164 bài)</option>
-              <option value="mbpp">MBPP Test (Python - 257 bài)</option>
-            </select>
-          </div>
-
-          <div class="field checkbox-row">
-            <input type="checkbox" id="use-custom" />
-            <label for="use-custom">Tự nhập đề bài thay vì chọn từ tập dữ liệu</label>
-          </div>
-
-          <div id="preset-task-box">
-            <div class="field">
-              <label for="task-filter">Lọc bài toán</label>
-              <input type="text" id="task-filter" placeholder="Nhập ID, tên hàm hoặc từ khóa..." />
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">2. Chiến lược &amp; Bộ nhớ</span>
             </div>
-            <div class="field">
-              <label for="task-select">Chọn mẫu</label>
-              <select id="task-select" size="5"></select>
-            </div>
-          </div>
 
-          <div id="custom-prog-box" class="hidden">
-            <div class="field">
-              <label for="custom-entry">Tên hàm (entry_point)</label>
-              <input type="text" id="custom-entry" value="solve" />
+            <!-- Programming 2x2 Ablation Button Grid -->
+            <div id="prog-strategy-box" class="field">
+              <label>Chế độ Ablation (Table 3)</label>
+              <div class="choice-grid" id="prog-mode-grid">
+                <button type="button" class="choice-btn active" data-mode="reflexion">
+                  <span class="choice-name">Reflexion</span>
+                  <span class="choice-desc">Test + Phản chiếu</span>
+                </button>
+                <button type="button" class="choice-btn" data-mode="base">
+                  <span class="choice-name">Base Model</span>
+                  <span class="choice-desc">1 lượt duy nhất</span>
+                </button>
+                <button type="button" class="choice-btn" data-mode="no_test">
+                  <span class="choice-name">Bỏ sinh Test</span>
+                  <span class="choice-desc">Phản chiếu mù</span>
+                </button>
+                <button type="button" class="choice-btn" data-mode="no_reflection">
+                  <span class="choice-name">Bỏ Phản chiếu</span>
+                  <span class="choice-desc">Chỉ log Unit Test</span>
+                </button>
+              </div>
+              <input type="hidden" id="prog-mode" value="reflexion" />
             </div>
-            <div class="field">
-              <label for="custom-prompt">Đặc tả hàm Python</label>
-              <textarea id="custom-prompt" rows="5" placeholder='def solve(nums: list[int]) -> int:&#10;    """Return ..."""'></textarea>
-            </div>
-            <div class="field">
-              <label for="custom-test">Assertion kiểm thử ground-truth (tùy chọn)</label>
-              <textarea id="custom-test" rows="2" placeholder="assert solve([1, 2]) == 3"></textarea>
-            </div>
-          </div>
 
-          <div id="custom-qa-box" class="hidden">
-            <div class="field">
-              <label for="custom-question">Câu hỏi</label>
-              <textarea id="custom-question" rows="2" placeholder="Nhập câu hỏi suy luận nhiều bước..."></textarea>
+            <!-- Reasoning Strategy Select -->
+            <div id="qa-strategy-box" class="field hidden">
+              <label for="qa-strategy">Chiến lược HotPotQA (Fig. 4)</label>
+              <select id="qa-strategy">
+                <option value="cot_gt_reflexion">CoT (GT) + Reflexion</option>
+                <option value="cot_gt_epm_reflexion">CoT (GT) + EPM + Reflexion</option>
+                <option value="cot_gt_epm">CoT (GT) + EPM (không phản chiếu)</option>
+                <option value="cot_gt_only">CoT (GT) only (baseline)</option>
+                <option value="react_reflexion">ReAct + Reflexion</option>
+                <option value="react_only">ReAct only (baseline)</option>
+                <option value="cot_reflexion">CoT + Reflexion (không ngữ cảnh)</option>
+                <option value="cot_only">CoT only</option>
+              </select>
             </div>
+
+            <!-- Memory Mechanism Choice Cards -->
             <div class="field">
-              <label for="custom-answer">Đáp án chuẩn (Exact Match)</label>
-              <input type="text" id="custom-answer" placeholder="Đáp án ngắn" />
+              <label>Cơ chế bộ nhớ dài hạn (mem)</label>
+              <div class="choice-grid" id="memory-type-grid">
+                <button type="button" class="choice-btn active" data-mem="fifo">
+                  <span class="choice-name">FIFO Gốc</span>
+                  <span class="choice-desc">Cửa sổ trượt Ω</span>
+                </button>
+                <button type="button" class="choice-btn" data-mem="smart">
+                  <span class="choice-name">Smart Memory</span>
+                  <span class="choice-desc">Cấu trúc + Ngân sách</span>
+                </button>
+              </div>
+              <input type="hidden" id="memory-type" value="fifo" />
             </div>
-            <div class="field">
-              <label for="custom-context">Ngữ cảnh (tùy chọn cho CoT-GT)</label>
-              <textarea id="custom-context" rows="3" placeholder="Đoạn văn chứa thông tin..."></textarea>
-            </div>
-          </div>
 
-          <hr class="rule" />
-
-          <div id="prog-strategy-box" class="field">
-            <label for="prog-mode">Chế độ (Ablation Table 3)</label>
-            <select id="prog-mode">
-              <option value="reflexion">Reflexion (Test Gen + Self-Reflection)</option>
-              <option value="base">Base model (1 lượt, không test/phản chiếu)</option>
-              <option value="no_test">Test generation omission (bỏ sinh test)</option>
-              <option value="no_reflection">Self-reflection omission (bỏ phản chiếu)</option>
-            </select>
-          </div>
-
-          <div id="qa-strategy-box" class="field hidden">
-            <label for="qa-strategy">Chiến lược (HotPotQA Fig. 4)</label>
-            <select id="qa-strategy">
-              <option value="cot_gt_reflexion">CoT (GT) + Reflexion</option>
-              <option value="cot_gt_epm_reflexion">CoT (GT) + EPM + Reflexion</option>
-              <option value="cot_gt_epm">CoT (GT) + EPM (không phản chiếu)</option>
-              <option value="cot_gt_only">CoT (GT) only (baseline)</option>
-              <option value="react_reflexion">ReAct + Reflexion</option>
-              <option value="react_only">ReAct only (baseline)</option>
-              <option value="cot_reflexion">CoT + Reflexion (không ngữ cảnh)</option>
-              <option value="cot_only">CoT only</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="memory-type">Cơ chế bộ nhớ dài hạn (mem)</label>
-            <select id="memory-type">
-              <option value="fifo">FIFO Sliding Window (bài gốc Shinn et al.)</option>
-              <option value="smart">Smart Memory (cấu trúc + lọc trùng + ngân sách token)</option>
-            </select>
-          </div>
-
-          <div class="grid-2">
-            <div class="field">
-              <label for="max-trials">Max trials (T)</label>
-              <input type="number" id="max-trials" min="1" max="10" value="3" />
-            </div>
-            <div class="field">
-              <label for="memory-cap">Bộ nhớ (Ω)</label>
-              <input type="number" id="memory-cap" min="0" max="5" value="1" />
-            </div>
-          </div>
-
-          <div id="smart-mem-params" class="hidden">
             <div class="grid-2">
               <div class="field">
-                <label for="memory-budget">Ngân sách mem (tokens)</label>
-                <input type="number" id="memory-budget" min="40" max="600" step="20" value="160" />
+                <label for="max-trials">Max trials (T)</label>
+                <input type="number" id="max-trials" min="1" max="10" value="3" />
               </div>
               <div class="field">
-                <label for="score-threshold">Ngưỡng đạt (τ, tùy chọn)</label>
-                <input type="number" id="score-threshold" min="0.1" max="1.0" step="0.1" placeholder="1.0" />
+                <label for="memory-cap">Bộ nhớ (Ω)</label>
+                <input type="number" id="memory-cap" min="0" max="5" value="1" />
               </div>
             </div>
-            <div class="field checkbox-row">
-              <input type="checkbox" id="stop-on-stagnation" checked />
-              <label for="stop-on-stagnation">Dừng sớm khi lặp lỗi (Stagnation) để tiết kiệm token</label>
+
+            <div id="smart-mem-params" class="sub-box hidden">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="memory-budget">Ngân sách (tokens)</label>
+                  <input type="number" id="memory-budget" min="40" max="600" step="20" value="160" />
+                </div>
+                <div class="field">
+                  <label for="score-threshold">Ngưỡng đạt (τ)</label>
+                  <input type="number" id="score-threshold" min="0.1" max="1.0" step="0.1" placeholder="1.0" />
+                </div>
+              </div>
+              <div class="toggle-row compact">
+                <label class="switch">
+                  <input type="checkbox" id="stop-on-stagnation" checked />
+                  <span class="slider"></span>
+                </label>
+                <span class="toggle-label">Dừng sớm khi lặp lỗi (Stagnation)</span>
+              </div>
             </div>
-          </div>
 
-          <div id="prog-extra-params" class="grid-2">
-            <div class="field">
-              <label for="max-tests">Số test tự sinh (n)</label>
-              <input type="number" id="max-tests" min="1" max="12" value="6" />
+            <details class="advanced-box">
+              <summary>
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                <span>Cấu hình LLM &amp; Tham số nâng cao</span>
+              </summary>
+              <div class="advanced-inner">
+                <div id="prog-extra-params" class="grid-2">
+                  <div class="field">
+                    <label for="max-tests">Số test tự sinh (n)</label>
+                    <input type="number" id="max-tests" min="1" max="12" value="6" />
+                  </div>
+                  <div class="field">
+                    <label for="temperature">Temperature</label>
+                    <input type="number" id="temperature" min="0" max="1" step="0.1" value="0.0" />
+                  </div>
+                </div>
+
+                <div id="qa-extra-params" class="field hidden">
+                  <label for="env-mode">Môi trường tra cứu ReAct</label>
+                  <select id="env-mode">
+                    <option value="local">Local distractor corpus (ổn định)</option>
+                    <option value="wikipedia">Wikipedia API trực tuyến</option>
+                  </select>
+                </div>
+
+                <div class="toggle-row">
+                  <label class="switch">
+                    <input type="checkbox" id="offline-mock" checked />
+                    <span class="slider"></span>
+                  </label>
+                  <span class="toggle-label">Mô phỏng offline (không tốn API)</span>
+                </div>
+
+                <div id="llm-config-box" class="hidden">
+                  <div class="field">
+                    <label for="profile-select">Model profile</label>
+                    <select id="profile-select"></select>
+                    <div id="profile-hint" class="hint"></div>
+                  </div>
+                  <div class="field">
+                    <label for="api-key">API Key (tạm cho phiên này)</label>
+                    <input type="password" id="api-key" placeholder="Dùng biến môi trường nếu để trống" autocomplete="off" />
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <div class="action-stack">
+              <button type="button" id="run-btn" class="btn btn-primary">
+                <svg class="ic" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <span>Chạy thử nghiệm</span>
+              </button>
+              <div class="action-row">
+                <button type="button" id="compare-btn" class="btn btn-secondary" title="Chạy cả FIFO gốc và Smart Memory trên cùng bài toán này">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/></svg>
+                  <span>So sánh FIFO vs Smart</span>
+                </button>
+                <button type="button" id="reset-btn" class="btn btn-ghost" title="Xóa kết quả hiện tại">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                  <span>Đặt lại</span>
+                </button>
+              </div>
             </div>
-            <div class="field">
-              <label for="temperature">Temperature</label>
-              <input type="number" id="temperature" min="0" max="1" step="0.1" value="0.0" />
-            </div>
+            <div id="run-error" class="error-box hidden"></div>
           </div>
-
-          <div id="qa-extra-params" class="field hidden">
-            <label for="env-mode">Môi trường tra cứu ReAct</label>
-            <select id="env-mode">
-              <option value="local">Local distractor corpus (ổn định, offline)</option>
-              <option value="wikipedia">Wikipedia API trực tuyến</option>
-            </select>
-          </div>
-
-          <hr class="rule" />
-
-          <div class="field checkbox-row">
-            <input type="checkbox" id="offline-mock" checked />
-            <label for="offline-mock">Chế độ mô phỏng offline (xem luồng không tốn API)</label>
-          </div>
-
-          <div id="llm-config-box">
-            <div class="field">
-              <label for="profile-select">Model profile (configs/models.yaml)</label>
-              <select id="profile-select"></select>
-              <div id="profile-hint" class="hint"></div>
-            </div>
-            <div class="field">
-              <label for="api-key">API Key (chỉ dùng cho phiên này, không lưu)</label>
-              <input type="password" id="api-key" placeholder="Bỏ trống nếu đã đặt biến môi trường" autocomplete="off" />
-            </div>
-          </div>
-
-          <button type="button" id="run-btn" class="btn-primary">Chạy thử nghiệm</button>
-          <div id="run-error" class="error-box hidden"></div>
         </aside>
 
+        <!-- RIGHT WORKSPACE -->
         <div class="workspace">
-          <div class="block" id="task-preview-block">
-            <div class="block-header">
-              <span class="block-title" id="preview-title">Đề bài đang chọn</span>
-              <span class="mono muted" id="preview-meta"></span>
+          <div class="card" id="task-preview-block">
+            <div class="card-head">
+              <div class="head-left">
+                <span class="card-title mono" id="preview-title">Đề bài đang chọn</span>
+                <span class="pill-tag" id="preview-meta">humaneval</span>
+              </div>
+              <button type="button" id="btn-copy-prompt" class="btn btn-xs">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Sao chép</span>
+              </button>
             </div>
             <pre class="code-view" id="preview-body">Đang tải dữ liệu...</pre>
           </div>
 
+          <!-- SIDE-BY-SIDE A/B COMPARISON PANEL -->
+          <div id="compare-area" class="card hidden">
+            <div class="card-head">
+              <span class="card-title">So sánh trực tiếp: FIFO (Bài gốc) vs Smart Memory</span>
+              <button type="button" id="btn-close-compare" class="btn btn-xs">Đóng</button>
+            </div>
+            <div id="compare-body" class="compare-grid"></div>
+          </div>
+
+          <!-- SINGLE RUN RESULT PANEL -->
           <div id="result-area" class="hidden">
             <div class="summary-strip" id="summary-strip"></div>
 
-            <div id="gen-tests-block" class="block hidden">
-              <div class="block-header">
-                <span class="block-title">Bộ Unit Test tự sinh (lọc AST)</span>
-                <span class="mono muted" id="gen-tests-count"></span>
+            <div id="gen-tests-block" class="card hidden">
+              <div class="card-head">
+                <span class="card-title">Bộ Unit Test tự sinh (lọc AST)</span>
+                <span class="pill-tag" id="gen-tests-count"></span>
               </div>
               <pre class="code-view" id="gen-tests-body"></pre>
             </div>
 
-            <div class="section-label">Diễn tiến từng lượt thử (Algorithm 1)</div>
+            <div class="section-bar">
+              <span class="section-label">Diễn tiến từng lượt thử (Algorithm 1)</span>
+              <div class="mini-actions">
+                <button type="button" id="btn-expand-all" class="btn btn-xs">Mở tất cả</button>
+                <button type="button" id="btn-collapse-all" class="btn btn-xs">Thu gọn</button>
+              </div>
+            </div>
             <div id="trials-container"></div>
           </div>
 
           <div id="empty-result-note" class="empty-state">
-            Chọn một bài toán ở cột bên trái và nhấn <strong>Chạy thử nghiệm</strong> để quan sát vòng lặp Actor → Evaluator → Self-Reflection → Episodic Memory.
+            <div class="empty-title">Sẵn sàng chạy thực nghiệm</div>
+            <p>Chọn một bài toán ở cột trái, chọn chế độ <strong>Reflexion</strong> hoặc <strong>Smart Memory</strong>, rồi nhấn <strong>Chạy thử nghiệm</strong> hoặc <strong>So sánh FIFO vs Smart</strong>.</p>
           </div>
         </div>
       </div>
@@ -230,50 +340,57 @@
       <div class="section-header-row">
         <div>
           <h2>Kết quả thực nghiệm đã lưu</h2>
-          <p class="muted">Đọc trực tiếp từ thư mục <code>results/runs/*/summary.json</code>. Nhấn vào từng dòng để xem log chi tiết từng mẫu.</p>
+          <p class="muted">Tự động nạp từ <code>results/runs/*/summary.json</code>. Nhấn vào từng dòng để kiểm tra chi tiết log từng bài.</p>
         </div>
-        <button type="button" id="refresh-runs-btn" class="btn-secondary">Làm mới</button>
+        <button type="button" id="refresh-runs-btn" class="btn btn-secondary">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>Làm mới</span>
+        </button>
       </div>
 
-      <div id="runs-table-wrap" class="table-wrap"></div>
+      <div id="runs-table-wrap" class="card table-card"></div>
 
-      <div id="run-detail-panel" class="block hidden">
-        <div class="block-header">
-          <span class="block-title" id="detail-run-title">Chi tiết log</span>
+      <div id="run-detail-panel" class="card hidden">
+        <div class="card-head">
+          <span class="card-title" id="detail-run-title">Chi tiết log</span>
           <div class="filter-bar" id="detail-filters">
             <button type="button" class="filter-btn active" data-filter="all">Tất cả</button>
             <button type="button" class="filter-btn" data-filter="passed">Pass</button>
             <button type="button" class="filter-btn" data-filter="failed">Fail</button>
             <button type="button" class="filter-btn" data-filter="recovered">Sửa được sau Reflection</button>
-            <button type="button" class="filter-btn" data-filter="fp">False Positive (Test)</button>
+            <button type="button" class="filter-btn" data-filter="fp">False Positive</button>
           </div>
         </div>
         <div id="detail-records-list" class="records-list"></div>
       </div>
 
       <div id="figures-section" class="hidden">
-        <h2>Biểu đồ đã xuất (results/figures/)</h2>
+        <h2>Biểu đồ thực nghiệm (results/figures/)</h2>
         <div id="figures-grid" class="figures-grid"></div>
       </div>
 
-      <hr class="rule-thick" />
+      <div class="divider"></div>
 
-      <h2>Số liệu tham chiếu bài báo gốc (Shinn et al., 2023)</h2>
-      <p class="muted">Trích từ Table 1, Table 2, Table 3 và Table 5 của bản công bố gốc (<code>arXiv:2303.11366v4</code>) để đối chiếu trực tiếp.</p>
+      <div class="section-header-row">
+        <div>
+          <h2>Mốc tham chiếu bài báo gốc (Shinn et al., NeurIPS 2023)</h2>
+          <p class="muted">Số liệu trích từ Table 1, Table 2, Table 3 và Table 5 (<code>arXiv:2303.11366v4</code>) để đối chiếu trực tiếp.</p>
+        </div>
+      </div>
 
       <div class="ref-grid">
-        <div>
-          <h3>Table 1 &amp; Table 2 — Programming (GPT-4)</h3>
+        <div class="card table-card">
+          <div class="card-head"><span class="card-title">Table 1 &amp; 2 — Programming (GPT-4)</span></div>
           <div class="table-wrap" id="ref-table-prog"></div>
         </div>
-        <div>
-          <h3>Table 3 — Ablation (HumanEval Rust - 50 hardest)</h3>
+        <div class="card table-card">
+          <div class="card-head"><span class="card-title">Table 3 — Ablation (HumanEval Rust)</span></div>
           <div class="table-wrap" id="ref-table-ablation"></div>
         </div>
       </div>
 
-      <div class="ref-block">
-        <h3>Table 5 — HotPotQA (100 câu hỏi, đa mô hình)</h3>
+      <div class="card table-card" style="margin-top: 16px;">
+        <div class="card-head"><span class="card-title">Table 5 — HotPotQA (100 câu hỏi, đa mô hình)</span></div>
         <div class="table-wrap" id="ref-table-qa"></div>
       </div>
     </section>
@@ -283,24 +400,35 @@
       <div class="section-header-row">
         <div>
           <h2>Trình duyệt tập dữ liệu</h2>
-          <p class="muted">Dữ liệu đã chuẩn hóa lưu trong <code>data/processed/</code>.</p>
+          <p class="muted">Dữ liệu chuẩn đã lưu cục bộ trong <code>data/processed/</code>.</p>
         </div>
         <div class="inline-controls">
-          <select id="browser-ds-select">
-            <option value="humaneval">HumanEval (164)</option>
-            <option value="mbpp">MBPP Test (257)</option>
-            <option value="hotpotqa">HotPotQA (100)</option>
-          </select>
-          <input type="text" id="browser-search" placeholder="Tìm kiếm..." />
+          <div class="pill-group compact" id="browser-ds-pills">
+            <button type="button" class="pill-btn active" data-ds="humaneval">HumanEval <span class="count">164</span></button>
+            <button type="button" class="pill-btn" data-ds="mbpp">MBPP Test <span class="count">257</span></button>
+            <button type="button" class="pill-btn" data-ds="hotpotqa">HotPotQA <span class="count">100</span></button>
+          </div>
+          <div class="search-input-wrap compact">
+            <svg class="ic search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="browser-search" placeholder="Tìm kiếm..." />
+          </div>
         </div>
       </div>
 
-      <div class="table-wrap" id="browser-table-wrap"></div>
+      <div class="card table-card">
+        <div class="table-wrap" id="browser-table-wrap"></div>
+      </div>
 
       <div class="pagination">
-        <button type="button" id="page-prev" class="btn-secondary">Trang trước</button>
+        <button type="button" id="page-prev" class="btn btn-secondary">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="15 18 9 12 15 6"/></svg>
+          <span>Trang trước</span>
+        </button>
         <span id="page-info" class="mono muted"></span>
-        <button type="button" id="page-next" class="btn-secondary">Trang sau</button>
+        <button type="button" id="page-next" class="btn btn-secondary">
+          <span>Trang sau</span>
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
       </div>
     </section>
   </main>

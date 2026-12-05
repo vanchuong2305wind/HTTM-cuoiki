@@ -76,7 +76,7 @@ class TestWebWorkbench(unittest.TestCase):
     def test_index_and_config(self):
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
-        self.assertIn(b"REFLEXION", r.data)
+        self.assertIn(b"Reflexion Workbench", r.data)
 
         cfg = self.client.get("/api/config").get_json()
         self.assertGreater(len(cfg["profiles"]), 0)

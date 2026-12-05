@@ -1,8 +1,12 @@
 const state = {
   domain: "programming",
+  progDataset: "humaneval",
+  progMode: "reflexion",
+  memoryType: "fifo",
   profiles: [],
   paperRef: null,
   currentTasks: [],
+  selectedTaskId: "",
   selectedTask: null,
   activeRunName: null,
   activeRunFilter: "all",
@@ -29,7 +33,21 @@ async function fetchJSON(url, opts = {}) {
   return data;
 }
 
-/* Navigation */
+async function copyText(text, btnEl) {
+  try {
+    await navigator.clipboard.writeText(text);
+    const label = btnEl.querySelector("span") || btnEl;
+    const prev = label.textContent;
+    label.textContent = "Đã chép";
+    setTimeout(() => {
+      label.textContent = prev;
+    }, 1200);
+  } catch {
+    // Clipboard unavailable in insecure context
+  }
+}
+
+/* Top Navigation */
 document.querySelectorAll(".nav-tab").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".nav-tab").forEach((b) => b.classList.remove("active"));
@@ -46,7 +64,7 @@ document.querySelectorAll(".nav-tab").forEach((btn) => {
   });
 });
 
-/* Initial config load */
+/* Init */
 async function init() {
   const cfg = await fetchJSON("/api/config");
   state.profiles = cfg.profiles || [];
@@ -76,16 +94,60 @@ function updateProfileHint() {
 
 document.getElementById("profile-select").addEventListener("change", updateProfileHint);
 
-/* Domain & mode switching */
+/* Domain Switch */
 document.querySelectorAll("#domain-switch .seg-btn").forEach((btn) => {
   btn.addEventListener("click", async () => {
-    document.querySelectorAll("#domain-switch .seg-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    state.domain = btn.dataset.domain;
-    document.getElementById("memory-cap").value = state.domain === "programming" ? "1" : "3";
-    document.getElementById("max-trials").value = state.domain === "programming" ? "3" : "4";
-    syncModeControls();
+    setDomain(btn.dataset.domain);
     await loadTaskList();
+  });
+});
+
+function setDomain(domain) {
+  state.domain = domain;
+  document.querySelectorAll("#domain-switch .seg-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.domain === domain);
+  });
+  document.getElementById("memory-cap").value = domain === "programming" ? "1" : "3";
+  document.getElementById("max-trials").value = domain === "programming" ? "3" : "4";
+  syncModeControls();
+}
+
+/* Programming Dataset Pills */
+document.querySelectorAll("#prog-dataset-box .pill-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    setProgDataset(btn.dataset.ds);
+    await loadTaskList();
+  });
+});
+
+function setProgDataset(ds) {
+  state.progDataset = ds;
+  document.getElementById("prog-dataset").value = ds;
+  document.querySelectorAll("#prog-dataset-box .pill-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.ds === ds);
+  });
+}
+
+/* Programming Ablation Mode 2x2 Grid */
+document.querySelectorAll("#prog-mode-grid .choice-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.progMode = btn.dataset.mode;
+    document.getElementById("prog-mode").value = state.progMode;
+    document.querySelectorAll("#prog-mode-grid .choice-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mode === state.progMode);
+    });
+  });
+});
+
+/* Memory Type Choice Cards */
+document.querySelectorAll("#memory-type-grid .choice-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.memoryType = btn.dataset.mem;
+    document.getElementById("memory-type").value = state.memoryType;
+    document.querySelectorAll("#memory-type-grid .choice-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mem === state.memoryType);
+    });
+    syncModeControls();
   });
 });
 
@@ -93,7 +155,7 @@ function syncModeControls() {
   const isProg = state.domain === "programming";
   const useCustom = document.getElementById("use-custom").checked;
   const offline = document.getElementById("offline-mock").checked;
-  const isSmartMem = document.getElementById("memory-type").value === "smart";
+  const isSmartMem = state.memoryType === "smart";
 
   document.getElementById("prog-dataset-box").classList.toggle("hidden", !isProg || useCustom);
   document.getElementById("prog-strategy-box").classList.toggle("hidden", !isProg);
@@ -109,7 +171,7 @@ function syncModeControls() {
 
   if (useCustom) {
     resetRunOutput();
-    document.getElementById("preview-title").textContent = "Chế độ tự nhập đề bài";
+    document.getElementById("preview-title").textContent = "Đề bài tự nhập";
     document.getElementById("preview-meta").textContent = isProg ? "Custom Python" : "Custom QA";
     document.getElementById("preview-body").textContent =
       "Nhập nội dung đề bài ở cột bên trái rồi nhấn Chạy thử nghiệm.";
@@ -124,51 +186,90 @@ document.getElementById("use-custom").addEventListener("change", () => {
 });
 
 document.getElementById("offline-mock").addEventListener("change", syncModeControls);
-document.getElementById("memory-type").addEventListener("change", syncModeControls);
-document.getElementById("prog-dataset").addEventListener("change", loadTaskList);
 
+/* Search & Prev/Next/Random Task Navigation */
 let filterTimer = null;
-document.getElementById("task-filter").addEventListener("input", () => {
+const taskFilterEl = document.getElementById("task-filter");
+const clearFilterBtn = document.getElementById("btn-clear-filter");
+
+taskFilterEl.addEventListener("input", () => {
+  clearFilterBtn.classList.toggle("hidden", !taskFilterEl.value.trim());
   clearTimeout(filterTimer);
-  filterTimer = setTimeout(loadTaskList, 200);
+  filterTimer = setTimeout(() => loadTaskList(), 180);
+});
+
+clearFilterBtn.addEventListener("click", async () => {
+  taskFilterEl.value = "";
+  clearFilterBtn.classList.add("hidden");
+  await loadTaskList();
+});
+
+document.getElementById("btn-prev-task").addEventListener("click", async () => {
+  if (!state.currentTasks.length) return;
+  const idx = state.currentTasks.findIndex((t) => t.task_id === state.selectedTaskId);
+  const nextIdx = idx <= 0 ? state.currentTasks.length - 1 : idx - 1;
+  await selectTaskById(state.currentTasks[nextIdx].task_id);
+});
+
+document.getElementById("btn-next-task").addEventListener("click", async () => {
+  if (!state.currentTasks.length) return;
+  const idx = state.currentTasks.findIndex((t) => t.task_id === state.selectedTaskId);
+  const nextIdx = idx < 0 || idx >= state.currentTasks.length - 1 ? 0 : idx + 1;
+  await selectTaskById(state.currentTasks[nextIdx].task_id);
+});
+
+document.getElementById("btn-random-task").addEventListener("click", async () => {
+  if (!state.currentTasks.length) return;
+  const pick = state.currentTasks[Math.floor(Math.random() * state.currentTasks.length)];
+  await selectTaskById(pick.task_id);
 });
 
 async function loadTaskList(preferredId = null) {
-  const ds = state.domain === "programming" ? document.getElementById("prog-dataset").value : "hotpotqa";
-  const q = document.getElementById("task-filter").value.trim();
+  const ds = state.domain === "programming" ? state.progDataset : "hotpotqa";
+  const q = taskFilterEl.value.trim();
   const data = await fetchJSON(`/api/datasets/${ds}?limit=100&q=${encodeURIComponent(q)}`);
   state.currentTasks = data.items || [];
 
-  const sel = document.getElementById("task-select");
+  const listEl = document.getElementById("task-list");
   if (!state.currentTasks.length) {
-    sel.innerHTML = `<option value="">Không tìm thấy mẫu phù hợp</option>`;
+    listEl.innerHTML = `<div class="muted" style="padding:10px;font-size:12px">Không tìm thấy mẫu phù hợp.</div>`;
     return;
   }
 
-  sel.innerHTML = state.currentTasks
+  listEl.innerHTML = state.currentTasks
     .map((item) => {
-      const label =
-        state.domain === "programming"
-          ? `${item.task_id} — ${item.entry_point}`
-          : `${item.task_id} — ${item.question.slice(0, 56)}`;
-      return `<option value="${esc(item.task_id)}">${esc(label)}</option>`;
+      const sub = state.domain === "programming" ? `${item.entry_point}()` : item.question;
+      return `
+        <button type="button" class="task-row" data-id="${esc(item.task_id)}" role="option">
+          <span class="task-row-id">${esc(item.task_id)}</span>
+          <span class="task-row-sub">${esc(sub)}</span>
+        </button>`;
     })
     .join("");
 
-  if (preferredId && state.currentTasks.some((x) => x.task_id === preferredId)) {
-    sel.value = preferredId;
-  } else {
-    sel.selectedIndex = 0;
-  }
-  await selectCurrentTask();
+  listEl.querySelectorAll(".task-row").forEach((row) => {
+    row.addEventListener("click", () => selectTaskById(row.dataset.id));
+  });
+
+  const targetId =
+    preferredId && state.currentTasks.some((x) => x.task_id === preferredId)
+      ? preferredId
+      : state.currentTasks[0].task_id;
+  await selectTaskById(targetId);
 }
 
-document.getElementById("task-select").addEventListener("change", selectCurrentTask);
-
-async function selectCurrentTask() {
-  const taskId = document.getElementById("task-select").value;
+async function selectTaskById(taskId) {
   if (!taskId) return;
-  const ds = state.domain === "programming" ? document.getElementById("prog-dataset").value : "hotpotqa";
+  state.selectedTaskId = taskId;
+  document.getElementById("task-select").value = taskId;
+
+  document.querySelectorAll("#task-list .task-row").forEach((row) => {
+    const active = row.dataset.id === taskId;
+    row.classList.toggle("active", active);
+    if (active) row.scrollIntoView({ block: "nearest" });
+  });
+
+  const ds = state.domain === "programming" ? state.progDataset : "hotpotqa";
   const item = await fetchJSON(`/api/datasets/${ds}/${encodeURIComponent(taskId)}`);
   state.selectedTask = item;
   if (!document.getElementById("use-custom").checked) {
@@ -178,6 +279,7 @@ async function selectCurrentTask() {
 
 function resetRunOutput() {
   document.getElementById("result-area").classList.add("hidden");
+  document.getElementById("compare-area").classList.add("hidden");
   document.getElementById("empty-result-note").classList.remove("hidden");
   document.getElementById("run-error").classList.add("hidden");
 }
@@ -193,64 +295,84 @@ function renderTaskPreview(item) {
     metaEl.textContent = item.benchmark || "programming";
     bodyEl.textContent = item.prompt || "";
   } else {
-    titleEl.textContent = `${item.task_id} (${item.type || "multi-hop"} / ${item.level || ""})`;
+    titleEl.textContent = `${item.task_id} (${item.type || "multi-hop"})`;
     metaEl.textContent = `Gold: ${item.answer}`;
     bodyEl.textContent = `Question: ${item.question}\n\n--- Ground-Truth Context ---\n${item.gt_context || ""}`;
   }
 }
 
-/* Run one interactive Reflexion episode */
+document.getElementById("btn-copy-prompt").addEventListener("click", (e) => {
+  const text = document.getElementById("preview-body").textContent || "";
+  copyText(text, e.currentTarget);
+});
+
+document.getElementById("reset-btn").addEventListener("click", resetRunOutput);
+document.getElementById("btn-close-compare").addEventListener("click", () => {
+  document.getElementById("compare-area").classList.add("hidden");
+});
+
+document.getElementById("btn-expand-all").addEventListener("click", () => {
+  document.querySelectorAll("#trials-container details.trial-card").forEach((d) => (d.open = true));
+});
+
+document.getElementById("btn-collapse-all").addEventListener("click", () => {
+  document.querySelectorAll("#trials-container details.trial-card").forEach((d) => (d.open = false));
+});
+
+function buildRunPayload(memoryTypeOverride = null) {
+  const useCustom = document.getElementById("use-custom").checked;
+  const memType = memoryTypeOverride || state.memoryType;
+  const payload = {
+    domain: state.domain,
+    use_custom: useCustom,
+    offline_mock: document.getElementById("offline-mock").checked,
+    profile: document.getElementById("profile-select").value,
+    api_key: document.getElementById("api-key").value,
+    max_trials: Number(document.getElementById("max-trials").value),
+    memory_capacity: Number(document.getElementById("memory-cap").value),
+    memory_type: memType,
+    memory_budget: Number(document.getElementById("memory-budget").value || 160),
+    score_threshold: document.getElementById("score-threshold").value,
+    stop_on_stagnation: memType === "smart" && document.getElementById("stop-on-stagnation").checked,
+    temperature: Number(document.getElementById("temperature").value || 0),
+  };
+
+  if (state.domain === "programming") {
+    payload.dataset = state.progDataset;
+    payload.task_id = state.selectedTaskId;
+    payload.mode = state.progMode;
+    payload.max_tests = Number(document.getElementById("max-tests").value);
+    if (useCustom) {
+      payload.custom_entry_point = document.getElementById("custom-entry").value;
+      payload.custom_prompt = document.getElementById("custom-prompt").value;
+      payload.custom_test = document.getElementById("custom-test").value;
+    }
+  } else {
+    payload.task_id = state.selectedTaskId;
+    payload.strategy = document.getElementById("qa-strategy").value;
+    payload.env_mode = document.getElementById("env-mode").value;
+    if (useCustom) {
+      payload.custom_question = document.getElementById("custom-question").value;
+      payload.custom_answer = document.getElementById("custom-answer").value;
+      payload.custom_context = document.getElementById("custom-context").value;
+    }
+  }
+  return payload;
+}
+
+/* Primary Run Button */
 document.getElementById("run-btn").addEventListener("click", async () => {
   const btn = document.getElementById("run-btn");
   const errBox = document.getElementById("run-error");
   errBox.classList.add("hidden");
   btn.disabled = true;
-  btn.textContent = "Đang chạy...";
+  btn.querySelector("span").textContent = "Đang chạy...";
 
   try {
-    const useCustom = document.getElementById("use-custom").checked;
-    const payload = {
-      domain: state.domain,
-      use_custom: useCustom,
-      offline_mock: document.getElementById("offline-mock").checked,
-      profile: document.getElementById("profile-select").value,
-      api_key: document.getElementById("api-key").value,
-      max_trials: Number(document.getElementById("max-trials").value),
-      memory_capacity: Number(document.getElementById("memory-cap").value),
-      memory_type: document.getElementById("memory-type").value,
-      memory_budget: Number(document.getElementById("memory-budget").value || 160),
-      score_threshold: document.getElementById("score-threshold").value,
-      stop_on_stagnation:
-        document.getElementById("memory-type").value === "smart" &&
-        document.getElementById("stop-on-stagnation").checked,
-      temperature: Number(document.getElementById("temperature").value || 0),
-    };
-
-    if (state.domain === "programming") {
-      payload.dataset = document.getElementById("prog-dataset").value;
-      payload.task_id = document.getElementById("task-select").value;
-      payload.mode = document.getElementById("prog-mode").value;
-      payload.max_tests = Number(document.getElementById("max-tests").value);
-      if (useCustom) {
-        payload.custom_entry_point = document.getElementById("custom-entry").value;
-        payload.custom_prompt = document.getElementById("custom-prompt").value;
-        payload.custom_test = document.getElementById("custom-test").value;
-      }
-    } else {
-      payload.task_id = document.getElementById("task-select").value;
-      payload.strategy = document.getElementById("qa-strategy").value;
-      payload.env_mode = document.getElementById("env-mode").value;
-      if (useCustom) {
-        payload.custom_question = document.getElementById("custom-question").value;
-        payload.custom_answer = document.getElementById("custom-answer").value;
-        payload.custom_context = document.getElementById("custom-context").value;
-      }
-    }
-
     const result = await fetchJSON("/api/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(buildRunPayload()),
     });
     renderRunResult(result);
   } catch (err) {
@@ -258,9 +380,74 @@ document.getElementById("run-btn").addEventListener("click", async () => {
     errBox.classList.remove("hidden");
   } finally {
     btn.disabled = false;
-    btn.textContent = "Chạy thử nghiệm";
+    btn.querySelector("span").textContent = "Chạy thử nghiệm";
   }
 });
+
+/* Side-by-Side Compare FIFO vs Smart Button */
+document.getElementById("compare-btn").addEventListener("click", async () => {
+  const btn = document.getElementById("compare-btn");
+  const errBox = document.getElementById("run-error");
+  errBox.classList.add("hidden");
+  btn.disabled = true;
+  btn.querySelector("span").textContent = "Đang so sánh...";
+
+  try {
+    const [fifoRes, smartRes] = await Promise.all([
+      fetchJSON("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildRunPayload("fifo")),
+      }),
+      fetchJSON("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildRunPayload("smart")),
+      }),
+    ]);
+    renderComparePanel(fifoRes, smartRes);
+    renderRunResult(smartRes);
+  } catch (err) {
+    errBox.textContent = err.message;
+    errBox.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+    btn.querySelector("span").textContent = "So sánh FIFO vs Smart";
+  }
+});
+
+function renderComparePanel(fifoRes, smartRes) {
+  document.getElementById("empty-result-note").classList.add("hidden");
+  const area = document.getElementById("compare-area");
+  area.classList.remove("hidden");
+
+  const cols = [
+    { label: "FIFO (Shinn et al., 2023)", res: fifoRes },
+    { label: "Smart Memory (Cấu trúc + Ngân sách)", res: smartRes },
+  ];
+
+  document.getElementById("compare-body").innerHTML = cols
+    .map(({ label, res }) => {
+      const isProg = res.domain === "programming";
+      const ok = isProg ? res.gt_passed : res.passed;
+      const badge = ok
+        ? `<span class="badge badge-solid">PASS</span>`
+        : `<span class="badge badge-outline">FAIL</span>`;
+      const totalTok = (res.total_prompt_tokens || 0) + (res.total_completion_tokens || 0);
+      const memStats = res.memory_stats || {};
+      const lastRef = (res.trials || []).find((t) => t.reflection)?.reflection || "Không cần phản chiếu";
+      return `
+        <div class="compare-col">
+          <div class="compare-col-title"><span>${esc(label)}</span>${badge}</div>
+          <div class="compare-kv"><span class="muted">Số lượt thử</span><span class="mono">${res.num_trials} (${esc(res.stop_reason || "done")})</span></div>
+          <div class="compare-kv"><span class="muted">Tổng Token</span><span class="mono">${totalTok}</span></div>
+          <div class="compare-kv"><span class="muted">Token bộ nhớ (mem)</span><span class="mono">${memStats.memory_tokens_used || 0} tokens</span></div>
+          <div class="compare-kv"><span class="muted">Lọc trùng (dedup)</span><span class="mono">${memStats.dedup_skipped || 0}</span></div>
+          <div style="margin-top:8px;font-size:12px" class="muted">${esc(lastRef.slice(0, 160))}${lastRef.length > 160 ? "..." : ""}</div>
+        </div>`;
+    })
+    .join("");
+}
 
 function renderRunResult(res) {
   document.getElementById("empty-result-note").classList.add("hidden");
@@ -272,94 +459,114 @@ function renderRunResult(res) {
   const badgeHtml = passed
     ? `<span class="badge badge-solid">PASS</span>`
     : `<span class="badge badge-outline">FAIL</span>`;
-  const mockTag = res.offline_mock ? ` <span class="badge badge-outline">OFFLINE MOCK</span>` : "";
+  const mockTag = res.offline_mock ? `<span class="badge badge-soft">OFFLINE</span>` : "";
+  const memStats = res.memory_stats || {};
+  const memTag =
+    res.memory_type === "smart"
+      ? `<span class="badge badge-outline">SMART ${memStats.memory_tokens_used || 0}t</span>`
+      : `<span class="badge badge-soft">FIFO</span>`;
 
   const metric3Label = isProg ? "Phân loại Test (Table 2)" : "Best Token F1";
   const metric3Val = isProg ? esc(res.cm_label || "N/A") : Number(res.best_f1 || 0).toFixed(3);
-  const memStats = res.memory_stats || {};
-  const memTag = res.memory_type === "smart"
-    ? ` <span class="badge badge-outline">SMART MEM (${memStats.memory_tokens_used || 0}t)</span>`
-    : "";
-  const stopNote = res.stop_reason ? ` <span class="muted" style="font-size:11px;font-weight:400">(${esc(res.stop_reason)})</span>` : "";
 
   document.getElementById("summary-strip").innerHTML = `
     <div class="metric-cell">
-      <div class="metric-label">Kết quả Ground-Truth</div>
-      <div class="metric-value">${badgeHtml}${mockTag}${memTag}</div>
+      <div class="metric-label">Ground-Truth</div>
+      <div class="metric-value">${badgeHtml}${memTag}${mockTag}</div>
     </div>
     <div class="metric-cell">
       <div class="metric-label">Số lượt thử</div>
-      <div class="metric-value">${res.num_trials}${stopNote}</div>
+      <div class="metric-value">${res.num_trials} <span class="metric-sub">${esc(res.stop_reason || "")}</span></div>
     </div>
     <div class="metric-cell">
       <div class="metric-label">${metric3Label}</div>
       <div class="metric-value">${metric3Val}</div>
     </div>
     <div class="metric-cell">
-      <div class="metric-label">Tổng Token (in / out)</div>
-      <div class="metric-value">${totalTokens} <span class="muted" style="font-size:11px;font-weight:400">(${res.total_prompt_tokens}/${res.total_completion_tokens})</span></div>
+      <div class="metric-label">Tổng Token</div>
+      <div class="metric-value">${totalTokens} <span class="metric-sub">(${res.total_prompt_tokens}/${res.total_completion_tokens})</span></div>
     </div>
   `;
 
-  // Generated internal unit tests block (programming only)
   const genBlock = document.getElementById("gen-tests-block");
   if (isProg && res.generated_tests && res.generated_tests.length) {
     genBlock.classList.remove("hidden");
-    document.getElementById("gen-tests-count").textContent = `${res.generated_tests.length} assert hợp lệ`;
+    document.getElementById("gen-tests-count").textContent = `${res.generated_tests.length} assert`;
     document.getElementById("gen-tests-body").textContent = res.generated_tests.join("\n");
   } else {
     genBlock.classList.add("hidden");
   }
 
-  // Trials list
   const trialsEl = document.getElementById("trials-container");
   trialsEl.innerHTML = (res.trials || [])
-    .map((tr) => {
+    .map((tr, idx) => {
       const ev = tr.eval_result || {};
       const evBadge = ev.passed
         ? `<span class="badge badge-solid">EVAL PASS</span>`
         : `<span class="badge badge-outline">EVAL FAIL</span>`;
+      const pipe = tr.reflection
+        ? "Actor &rarr; Evaluator &rarr; Reflection &rarr; mem"
+        : "Actor &rarr; Evaluator";
 
       const memHtml =
         tr.memory_used && tr.memory_used.length
-          ? `<div class="sub-label">Episodic Memory đầu vào (mem)</div>
+          ? `<div class="sub-head"><span class="sub-label">Episodic Memory đầu vào (mem)</span></div>
              <ul class="memory-list">${tr.memory_used.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>`
           : "";
 
+      const outText = isProg
+        ? tr.output
+        : typeof tr.trajectory === "string"
+        ? tr.trajectory
+        : JSON.stringify(tr.trajectory, null, 2);
+
       const outputSection = isProg
-        ? `<div class="sub-label">Mã nguồn Actor sinh ra</div>
-           <pre class="code-view">${esc(tr.output)}</pre>`
-        : `<div class="sub-label">Quỹ đạo suy luận / hành động (Trajectory)</div>
-           <pre class="code-view">${esc(typeof tr.trajectory === "string" ? tr.trajectory : JSON.stringify(tr.trajectory, null, 2))}</pre>
-           <div class="sub-label">Câu trả lời trích xuất</div>
-           <div class="mono" style="margin-bottom:6px">${esc(tr.output || "(trống)")}</div>`;
+        ? `<div class="sub-head">
+             <span class="sub-label">Mã nguồn Actor sinh ra</span>
+             <button type="button" class="btn btn-xs copy-trial-btn" data-idx="${idx}">Sao chép mã</button>
+           </div>
+           <pre class="code-view">${esc(outText)}</pre>`
+        : `<div class="sub-head"><span class="sub-label">Quỹ đạo suy luận / hành động</span></div>
+           <pre class="code-view">${esc(outText)}</pre>
+           <div class="sub-head"><span class="sub-label">Câu trả lời trích xuất</span></div>
+           <div class="mono" style="margin-bottom:4px;font-weight:600">${esc(tr.output || "(trống)")}</div>`;
 
       const fbHtml = ev.feedback
-        ? `<div class="sub-label">Phản hồi từ Evaluator</div>
+        ? `<div class="sub-head"><span class="sub-label">Phản hồi từ Evaluator</span></div>
            <pre class="code-view">${esc(ev.feedback)}</pre>`
         : "";
 
       const refHtml = tr.reflection
-        ? `<div class="sub-label">Self-Reflection (sr_${tr.trial}) → lưu vào mem</div>
+        ? `<div class="sub-head"><span class="sub-label">Self-Reflection (sr_${tr.trial})</span></div>
            <div class="reflection-box">${esc(tr.reflection)}</div>`
         : "";
 
       return `
-        <div class="trial-card">
-          <div class="trial-header">
-            <span class="mono"><strong>TRIAL ${tr.trial}</strong> &middot; ${tr.prompt_tokens + tr.completion_tokens} tokens &middot; ${Math.round(tr.latency_ms || 0)} ms</span>
-            <span>${evBadge}</span>
-          </div>
+        <details class="trial-card" open>
+          <summary>
+            <div class="trial-head-left">
+              <span class="trial-step-pill">TRIAL ${tr.trial}</span>
+              <span class="pipeline-dots">${pipe}</span>
+              <span class="mono muted" style="font-size:11px">${tr.prompt_tokens + tr.completion_tokens} tok &middot; ${Math.round(tr.latency_ms || 0)} ms</span>
+            </div>
+            <div>${evBadge}</div>
+          </summary>
           <div class="trial-body">
             ${memHtml}
             ${outputSection}
             ${fbHtml}
             ${refHtml}
           </div>
-        </div>
-      `;
+        </details>`;
     })
     .join("");
+
+  trialsEl.querySelectorAll(".copy-trial-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tr = res.trials[Number(btn.dataset.idx)];
+      if (tr) copyText(tr.output || "", btn);
+    });
+  });
 }
 
 /* TAB 2: Results & Paper Reference */
@@ -457,7 +664,7 @@ async function loadSavedRuns() {
   const runs = data.runs || [];
 
   if (!runs.length) {
-    wrap.innerHTML = `<div class="empty-state">Chưa có phiên thực nghiệm nào trong <code>results/runs/</code>. Chạy <code>scripts/run_programming.py</code> hoặc <code>scripts/run_reasoning.py</code> để ghi nhận kết quả.</div>`;
+    wrap.innerHTML = `<div class="empty-state" style="border:none"><div class="empty-title">Chưa có kết quả thực nghiệm nào</div><p>Chạy <code>scripts/run_programming.py</code> hoặc <code>scripts/run_reasoning.py</code> để ghi nhận bảng số liệu vào <code>results/runs/</code>.</p></div>`;
     return;
   }
 
@@ -466,40 +673,43 @@ async function loadSavedRuns() {
       const isProg = r.task_type === "programming";
       const metric = isProg
         ? `Pass@1: ${(r.pass_at_1 * 100).toFixed(1)}%`
-        : `EM: ${(r.exact_match * 100).toFixed(1)}% / F1: ${(r.avg_f1 * 100).toFixed(1)}%`;
-      const extra = isProg ? `TP ${r.tp_rate.toFixed(2)} / FP ${r.fp_rate.toFixed(2)}` : `Ω=${r.memory_capacity}`;
+        : `EM: ${(r.exact_match * 100).toFixed(1)}%`;
+      const mem = r.memory_type || "fifo";
+      const eff = r.acc_per_1k_tokens != null ? `${r.acc_per_1k_tokens}` : "—";
       return `
         <tr class="clickable" data-run="${esc(r.run_name)}">
           <td class="mono">${esc(r.run_name)}</td>
           <td>${esc(r.benchmark)}</td>
           <td class="mono">${esc(r.mode || r.strategy)}</td>
+          <td class="mono">${esc(mem)}</td>
           <td class="mono">${esc(r.model)}</td>
           <td class="num">${r.n}</td>
           <td class="num"><strong>${metric}</strong></td>
-          <td class="num">${extra}</td>
-          <td class="num">${r.avg_trials}</td>
           <td class="num">${r.avg_tokens_per_task}</td>
+          <td class="num">${eff}</td>
         </tr>`;
     })
     .join("");
 
   wrap.innerHTML = `
-    <table class="booktabs">
-      <thead>
-        <tr>
-          <th>Run</th>
-          <th>Benchmark</th>
-          <th>Chế độ</th>
-          <th>Mô hình</th>
-          <th class="num">N</th>
-          <th class="num">Hiệu năng</th>
-          <th class="num">Chi tiết</th>
-          <th class="num">Lượt TB</th>
-          <th class="num">Token/mẫu</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>`;
+    <div class="table-wrap">
+      <table class="booktabs">
+        <thead>
+          <tr>
+            <th>Run</th>
+            <th>Benchmark</th>
+            <th>Chế độ</th>
+            <th>Bộ nhớ</th>
+            <th>Mô hình</th>
+            <th class="num">N</th>
+            <th class="num">Hiệu năng</th>
+            <th class="num">Token/mẫu</th>
+            <th class="num">Eff / 1k tok</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
 
   wrap.querySelectorAll("tr.clickable").forEach((tr) => {
     tr.addEventListener("click", () => {
@@ -532,7 +742,7 @@ async function loadRunRecords() {
   const list = document.getElementById("detail-records-list");
 
   if (!data.records.length) {
-    list.innerHTML = `<div class="empty-state">Không có bản ghi nào khớp bộ lọc.</div>`;
+    list.innerHTML = `<div class="muted" style="padding:12px">Không có bản ghi nào khớp bộ lọc.</div>`;
     return;
   }
 
@@ -546,7 +756,7 @@ async function loadRunRecords() {
       const subtitle = isProg ? rec.entry_point : (rec.question || "").slice(0, 90);
       const reflections = (rec.trials || [])
         .filter((t) => t.reflection)
-        .map((t) => `<div class="reflection-box"><strong>Trial ${t.trial}:</strong> ${esc(t.reflection)}</div>`)
+        .map((t) => `<div class="reflection-box" style="margin-bottom:8px"><strong>Trial ${t.trial}:</strong> ${esc(t.reflection)}</div>`)
         .join("");
 
       return `
@@ -556,8 +766,8 @@ async function loadRunRecords() {
             <span class="mono">trials=${rec.num_trials} ${badge}</span>
           </summary>
           <div style="margin-top:10px">
-            ${reflections || `<div class="muted" style="font-size:12px">Không có self-reflection trong phiên này.</div>`}
-            <div class="sub-label">Đầu ra cuối cùng</div>
+            ${reflections || `<div class="muted" style="font-size:12px;margin-bottom:6px">Không có self-reflection trong phiên này.</div>`}
+            <div class="sub-head"><span class="sub-label">Đầu ra cuối cùng</span></div>
             <pre class="code-view">${esc(isProg ? rec.final_code : rec.final_answer)}</pre>
           </div>
         </details>`;
@@ -586,11 +796,16 @@ async function loadFigures() {
     .join("");
 }
 
-/* TAB 3: Dataset browser */
-document.getElementById("browser-ds-select").addEventListener("change", (e) => {
-  state.browserDataset = e.target.value;
-  state.browserOffset = 0;
-  loadDatasetBrowser();
+/* TAB 3: Dataset Browser */
+document.querySelectorAll("#browser-ds-pills .pill-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.browserDataset = btn.dataset.ds;
+    state.browserOffset = 0;
+    document.querySelectorAll("#browser-ds-pills .pill-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ds === state.browserDataset);
+    });
+    loadDatasetBrowser();
+  });
 });
 
 let browserTimer = null;
@@ -599,7 +814,7 @@ document.getElementById("browser-search").addEventListener("input", () => {
   browserTimer = setTimeout(() => {
     state.browserOffset = 0;
     loadDatasetBrowser();
-  }, 200);
+  }, 180);
 });
 
 document.getElementById("page-prev").addEventListener("click", () => {
@@ -629,7 +844,7 @@ async function loadDatasetBrowser() {
             <td class="mono">${esc(item.task_id)}</td>
             <td class="mono">${esc(item.entry_point)}</td>
             <td>${esc(item.preview)}</td>
-            <td class="num"><button type="button" class="btn-small open-task-btn" data-id="${esc(item.task_id)}">Mở thử</button></td>
+            <td class="num"><button type="button" class="btn btn-xs open-task-btn" data-id="${esc(item.task_id)}">Mở thử &rarr;</button></td>
           </tr>`;
       }
       return `
@@ -638,7 +853,7 @@ async function loadDatasetBrowser() {
           <td>${esc(item.question)}</td>
           <td class="mono">${esc(item.answer)}</td>
           <td class="mono">${esc(item.type)}</td>
-          <td class="num"><button type="button" class="btn-small open-task-btn" data-id="${esc(item.task_id)}">Mở thử</button></td>
+          <td class="num"><button type="button" class="btn btn-xs open-task-btn" data-id="${esc(item.task_id)}">Mở thử &rarr;</button></td>
         </tr>`;
     })
     .join("");
@@ -662,21 +877,15 @@ async function loadDatasetBrowser() {
   document.querySelectorAll(".open-task-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const tid = btn.dataset.id;
-      // Switch to Runner tab and load this exact task
       document.querySelector('.nav-tab[data-tab="runner"]').click();
       document.getElementById("use-custom").checked = false;
       const targetDomain = isProg ? "programming" : "reasoning";
-      state.domain = targetDomain;
-      document.querySelectorAll("#domain-switch .seg-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.domain === targetDomain);
-      });
-      document.getElementById("memory-cap").value = isProg ? "1" : "3";
-      document.getElementById("max-trials").value = isProg ? "3" : "4";
+      setDomain(targetDomain);
       if (isProg) {
-        document.getElementById("prog-dataset").value = state.browserDataset;
+        setProgDataset(state.browserDataset);
       }
-      syncModeControls();
-      document.getElementById("task-filter").value = tid;
+      taskFilterEl.value = tid;
+      clearFilterBtn.classList.remove("hidden");
       await loadTaskList(tid);
     });
   });
