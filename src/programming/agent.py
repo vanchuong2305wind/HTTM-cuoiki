@@ -85,11 +85,13 @@ class CodeReflector(BaseReflector):
         self,
         llm: BaseLLMClient,
         use_test_generation: bool = True,
+        structured: bool = False,
         temperature: float = 0.0,
         max_tokens: int = 384,
     ):
         self.llm = llm
         self.use_test_generation = use_test_generation
+        self.structured = structured
         self.temperature = temperature
         self.max_tokens = max_tokens
 
@@ -107,6 +109,7 @@ class CodeReflector(BaseReflector):
             test_feedback=eval_result.feedback,
             memory=memory,
             use_test_generation=self.use_test_generation,
+            structured=self.structured,
         )
         resp = self.llm.chat(messages, temperature=self.temperature, max_tokens=self.max_tokens)
         return resp.content.strip(), resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
@@ -119,6 +122,7 @@ class ProgrammingExperimentRunner:
       - no_test:        max_trials=T, use_test_generation=False, use_self_reflection=True
       - no_reflection:  max_trials=T, use_test_generation=True,  use_self_reflection=False
       - reflexion:      max_trials=T, use_test_generation=True,  use_self_reflection=True
+    Supports both paper FIFO memory (`memory_type="fifo"`) and structured token-budgeted memory (`memory_type="smart"`).
     """
 
     def __init__(
@@ -132,6 +136,12 @@ class ProgrammingExperimentRunner:
         temperature: float = 0.0,
         max_tokens: int = 1024,
         test_timeout: float = 3.0,
+        memory_type: str = "fifo",
+        memory_token_budget: int = 180,
+        score_threshold: Optional[float] = None,
+        stop_on_stagnation: bool = False,
+        memory_bank_path: Optional[str] = None,
+        use_cross_task_bank: bool = False,
     ):
         self.llm = llm
         self.max_trials = max_trials
@@ -142,6 +152,12 @@ class ProgrammingExperimentRunner:
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.test_timeout = test_timeout
+        self.memory_type = memory_type
+        self.memory_token_budget = memory_token_budget
+        self.score_threshold = score_threshold
+        self.stop_on_stagnation = stop_on_stagnation
+        self.memory_bank_path = memory_bank_path
+        self.use_cross_task_bank = use_cross_task_bank
 
     def generate_tests(self, problem: Dict[str, Any]) -> Tuple[List[str], int, int, float]:
         messages = build_test_gen_messages(
@@ -181,6 +197,7 @@ class ProgrammingExperimentRunner:
         reflector = CodeReflector(
             llm=self.llm,
             use_test_generation=self.use_test_generation,
+            structured=(self.memory_type == "smart"),
             temperature=self.temperature,
         )
 
@@ -192,6 +209,12 @@ class ProgrammingExperimentRunner:
             memory_capacity=self.memory_capacity,
             use_self_reflection=self.use_self_reflection,
             stop_on_pass=self.use_test_generation,
+            memory_type=self.memory_type,
+            memory_token_budget=self.memory_token_budget,
+            score_threshold=self.score_threshold,
+            stop_on_stagnation=self.stop_on_stagnation,
+            memory_bank_path=self.memory_bank_path,
+            use_cross_task_bank=self.use_cross_task_bank,
         )
         ep = runner.run(task_id=problem["task_id"], task=task)
 
@@ -203,6 +226,9 @@ class ProgrammingExperimentRunner:
             "task_id": problem["task_id"],
             "entry_point": problem["entry_point"],
             "benchmark": problem.get("benchmark", "humaneval"),
+            "memory_type": self.memory_type,
+            "stop_reason": ep.metadata.get("stop_reason", "max_trials"),
+            "memory_stats": ep.metadata.get("memory_stats", {}),
             "generated_tests": gen_tests,
             "num_generated_tests": len(gen_tests),
             "internal_passed": internal_passed,

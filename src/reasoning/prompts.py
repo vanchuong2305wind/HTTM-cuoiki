@@ -117,6 +117,7 @@ def build_reasoning_reflection_messages(
     trajectory_text: str,
     memory: List[str],
     context: Optional[str] = None,
+    structured: bool = False,
 ) -> List[Dict[str, str]]:
     system = (
         "You are an advanced reasoning agent analyzing why a previous question-answering attempt failed. "
@@ -128,10 +129,21 @@ def build_reasoning_reflection_messages(
         sections.append(f"Context (excerpt):\n{context[:2500]}")
     if memory:
         sections.append("Prior reflections:\n" + "\n".join(f"- {m}" for m in memory))
-    sections.append(
-        f"Current Failed Trial:\nQuestion: {question}\n{trajectory_text}\nStatus: INCORRECT\n"
-        "Write your concise Reflection:"
-    )
+
+    if structured:
+        prompt_tail = (
+            f"Current Failed Trial:\nQuestion: {question}\n{trajectory_text}\nStatus: INCORRECT\n"
+            "Respond strictly in 3 concise lines:\n"
+            "ErrorType: <search_query | entity_mismatch | reasoning_hop | answer_format>\n"
+            "Cause: <one concise sentence identifying the mistake>\n"
+            "Rule: <one concrete adjustment to make in the next trial>"
+        )
+    else:
+        prompt_tail = (
+            f"Current Failed Trial:\nQuestion: {question}\n{trajectory_text}\nStatus: INCORRECT\n"
+            "Write your concise Reflection:"
+        )
+    sections.append(prompt_tail)
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": "\n\n".join(sections)},

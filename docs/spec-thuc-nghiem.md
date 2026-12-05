@@ -52,6 +52,11 @@ Báo cáo IMRaD giữ lại 7 biểu thức cốt lõi sau để hình thức h�
 7. **Thước đo độ tin cậy bộ kiểm thử nội bộ (Table 2) và tỷ lệ thành công tích lũy:**
    $$\text{FPR}_{\text{int}} = P(\text{solution fail} \mid \text{internal tests pass}), \qquad \text{FNR}_{\text{int}} = P(\text{solution pass} \mid \text{internal tests fail})$$
    $$\text{Success@}t = \frac{1}{|\mathcal{D}|} \sum_{x \in \mathcal{D}} \mathbb{I}\left[\max_{0 \le j \le t} r_j^{\text{gt}}(x) = 1\right]$$
+8. **Mở rộng bộ nhớ có cấu trúc và tối ưu ngân sách token (`SmartEpisodicMemory` - dựa trên Mục 5 Limitations của bài gốc):**
+   Thay vì hàng đợi trượt FIFO đơn giản giữ nguyên văn phản chiếu, mỗi phản chiếu được nén về cấu trúc `[error_type] rule (cause)`, lọc trùng bằng tương đồng cosine ($\text{sim} \ge \delta$), xếp hạng theo độ ưu tiên và đóng gói trong giới hạn ngân sách token $B_{\text{mem}}$:
+   $$\text{Priority}(e, q) = w_r \cdot \text{CosSim}(e, q) + w_s \cdot \text{Severity}(e) + w_t \cdot \text{Recency}(e), \qquad \sum_{e \in \text{mem}_t} \text{tok}(e) \le B_{\text{mem}}$$
+   Đánh giá hiệu quả tài nguyên giữa FIFO gốc và Smart Memory (kèm dừng sớm khi lặp lỗi - stagnation detection và ngưỡng điểm chấp nhận $\tau$) qua chỉ số hiệu suất chuẩn hóa theo chi phí token:
+   $$\text{Eff}_{1k} = \frac{\text{Accuracy (\%)}}{\overline{\text{Tokens}} / 1000}$$
 
 ### 2.2. Thuật toán vòng lặp Reflexion (Algorithm 1)
 

@@ -5,7 +5,7 @@ from typing import Dict, List
 from src.llm.mock_client import MockLLMClient
 
 
-def build_offline_programming_mock(problem: Dict, mode: str) -> MockLLMClient:
+def build_offline_programming_mock(problem: Dict, mode: str, memory_type: str = "fifo") -> MockLLMClient:
     """
     Build a deterministic offline mock client for a programming problem.
     Demonstrates an initial failing implementation followed by reflection and recovery
@@ -39,11 +39,18 @@ def build_offline_programming_mock(problem: Dict, mode: str) -> MockLLMClient:
             test_lines = [f"assert callable({entry})"]
 
     gen_tests_resp = "```python\n" + "\n".join(test_lines[:4]) + "\n```"
-    reflection_resp = (
-        f"My initial implementation of `{entry}` returned a placeholder `None` instead of handling "
-        "the required specification logic and edge cases. In the next trial, I will implement the complete "
-        "algorithm matching the docstring and verify it against the failing assertions."
-    )
+    if memory_type == "smart":
+        reflection_resp = (
+            "ErrorType: logic\n"
+            f"Cause: `{entry}` returned placeholder None instead of implementing the docstring logic.\n"
+            f"Rule: Implement full algorithm for `{entry}` covering boundary conditions tested by unit assertions."
+        )
+    else:
+        reflection_resp = (
+            f"My initial implementation of `{entry}` returned a placeholder `None` instead of handling "
+            "the required specification logic and edge cases. In the next trial, I will implement the complete "
+            "algorithm matching the docstring and verify it against the failing assertions."
+        )
 
     if mode == "base":
         return MockLLMClient(responses=[buggy_code], model="offline-mock")
@@ -63,7 +70,7 @@ def build_offline_programming_mock(problem: Dict, mode: str) -> MockLLMClient:
     )
 
 
-def build_offline_reasoning_mock(item: Dict, strategy: str) -> MockLLMClient:
+def build_offline_reasoning_mock(item: Dict, strategy: str, memory_type: str = "fifo") -> MockLLMClient:
     """Build a deterministic offline mock client for a HotPotQA question."""
     gold = item.get("answer", "unknown")
     paragraphs = item.get("paragraphs", [])
@@ -78,10 +85,17 @@ def build_offline_reasoning_mock(item: Dict, strategy: str) -> MockLLMClient:
         f"Thought: Cross-checking the supporting facts carefully confirms the exact answer is {gold}.\n"
         f"Action: Finish[{gold}]"
     )
-    reflection = (
-        "My previous answer was too vague and did not strictly verify both supporting entities in the question. "
-        "In the next trial, I will align the exact entity mentioned in the supporting evidence before calling Finish."
-    )
+    if memory_type == "smart":
+        reflection = (
+            "ErrorType: entity_mismatch\n"
+            "Cause: Submitted a vague guess without cross-checking both supporting paragraphs.\n"
+            "Rule: Verify the bridge entity across supporting facts and emit only the concise exact entity in Finish[]."
+        )
+    else:
+        reflection = (
+            "My previous answer was too vague and did not strictly verify both supporting entities in the question. "
+            "In the next trial, I will align the exact entity mentioned in the supporting evidence before calling Finish."
+        )
 
     if strategy.startswith("react"):
         if "reflexion" not in strategy:

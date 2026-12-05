@@ -93,12 +93,14 @@ function syncModeControls() {
   const isProg = state.domain === "programming";
   const useCustom = document.getElementById("use-custom").checked;
   const offline = document.getElementById("offline-mock").checked;
+  const isSmartMem = document.getElementById("memory-type").value === "smart";
 
   document.getElementById("prog-dataset-box").classList.toggle("hidden", !isProg || useCustom);
   document.getElementById("prog-strategy-box").classList.toggle("hidden", !isProg);
   document.getElementById("prog-extra-params").classList.toggle("hidden", !isProg);
   document.getElementById("qa-strategy-box").classList.toggle("hidden", isProg);
   document.getElementById("qa-extra-params").classList.toggle("hidden", isProg);
+  document.getElementById("smart-mem-params").classList.toggle("hidden", !isSmartMem);
 
   document.getElementById("preset-task-box").classList.toggle("hidden", useCustom);
   document.getElementById("custom-prog-box").classList.toggle("hidden", !(useCustom && isProg));
@@ -122,6 +124,7 @@ document.getElementById("use-custom").addEventListener("change", () => {
 });
 
 document.getElementById("offline-mock").addEventListener("change", syncModeControls);
+document.getElementById("memory-type").addEventListener("change", syncModeControls);
 document.getElementById("prog-dataset").addEventListener("change", loadTaskList);
 
 let filterTimer = null;
@@ -214,6 +217,12 @@ document.getElementById("run-btn").addEventListener("click", async () => {
       api_key: document.getElementById("api-key").value,
       max_trials: Number(document.getElementById("max-trials").value),
       memory_capacity: Number(document.getElementById("memory-cap").value),
+      memory_type: document.getElementById("memory-type").value,
+      memory_budget: Number(document.getElementById("memory-budget").value || 160),
+      score_threshold: document.getElementById("score-threshold").value,
+      stop_on_stagnation:
+        document.getElementById("memory-type").value === "smart" &&
+        document.getElementById("stop-on-stagnation").checked,
       temperature: Number(document.getElementById("temperature").value || 0),
     };
 
@@ -267,15 +276,20 @@ function renderRunResult(res) {
 
   const metric3Label = isProg ? "Phân loại Test (Table 2)" : "Best Token F1";
   const metric3Val = isProg ? esc(res.cm_label || "N/A") : Number(res.best_f1 || 0).toFixed(3);
+  const memStats = res.memory_stats || {};
+  const memTag = res.memory_type === "smart"
+    ? ` <span class="badge badge-outline">SMART MEM (${memStats.memory_tokens_used || 0}t)</span>`
+    : "";
+  const stopNote = res.stop_reason ? ` <span class="muted" style="font-size:11px;font-weight:400">(${esc(res.stop_reason)})</span>` : "";
 
   document.getElementById("summary-strip").innerHTML = `
     <div class="metric-cell">
       <div class="metric-label">Kết quả Ground-Truth</div>
-      <div class="metric-value">${badgeHtml}${mockTag}</div>
+      <div class="metric-value">${badgeHtml}${mockTag}${memTag}</div>
     </div>
     <div class="metric-cell">
       <div class="metric-label">Số lượt thử</div>
-      <div class="metric-value">${res.num_trials}</div>
+      <div class="metric-value">${res.num_trials}${stopNote}</div>
     </div>
     <div class="metric-cell">
       <div class="metric-label">${metric3Label}</div>

@@ -44,6 +44,11 @@ def main() -> None:
     parser.add_argument("--max-trials", type=int, default=None)
     parser.add_argument("--max-tests", type=int, default=6)
     parser.add_argument("--memory-capacity", type=int, default=1)
+    parser.add_argument("--memory-type", choices=["fifo", "smart"], default="fifo")
+    parser.add_argument("--memory-budget", type=int, default=180, help="Max token budget for smart memory")
+    parser.add_argument("--score-threshold", type=float, default=None, help="Optional internal test pass-ratio threshold tau")
+    parser.add_argument("--stop-on-stagnation", action="store_true")
+    parser.add_argument("--cross-task-bank", action="store_true", help="Share smart memory lessons across tasks")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--limit", type=int, default=None, help="Run only first N problems")
     parser.add_argument("--out-dir", type=str, default=None)
@@ -59,7 +64,8 @@ def main() -> None:
     if args.limit is not None:
         problems = problems[: args.limit]
 
-    run_name = f"prog_{args.benchmark}_{args.mode}_{args.profile}"
+    mem_suffix = "" if args.memory_type == "fifo" else f"_smart{args.memory_budget}"
+    run_name = f"prog_{args.benchmark}_{args.mode}_{args.profile}{mem_suffix}"
     out_dir = Path(args.out_dir or f"results/runs/{run_name}")
     out_dir.mkdir(parents=True, exist_ok=True)
     log_path = out_dir / "records.jsonl"
@@ -72,6 +78,7 @@ def main() -> None:
             print(f"Resuming {run_name}: {len(completed)}/{len(problems)} already completed.")
 
     llm = load_llm_from_profile(args.profile, model_override=args.model)
+    bank_path = str(out_dir / "memory_bank.jsonl") if args.cross_task_bank else None
     runner = ProgrammingExperimentRunner(
         llm=llm,
         max_trials=preset["max_trials"],
@@ -80,6 +87,12 @@ def main() -> None:
         use_self_reflection=preset["use_self_reflection"],
         max_generated_tests=args.max_tests,
         temperature=args.temperature,
+        memory_type=args.memory_type,
+        memory_token_budget=args.memory_budget,
+        score_threshold=args.score_threshold,
+        stop_on_stagnation=args.stop_on_stagnation,
+        memory_bank_path=bank_path,
+        use_cross_task_bank=args.cross_task_bank,
     )
 
     records: List[Dict] = []
@@ -98,12 +111,19 @@ def main() -> None:
     total_p = sum(r["total_prompt_tokens"] for r in records)
     total_c = sum(r["total_completion_tokens"] for r in records)
     avg_trials = sum(r["num_trials"] for r in records) / len(records) if records else 0.0
+    avg_tokens = (total_p + total_c) / len(records) if records else 0.0
+    eff_per_1k = (cm["pass_at_1"] * 100.0) / (avg_tokens / 1000.0) if avg_tokens > 0 else 0.0
+    stagnated = sum(1 for r in records if r.get("stop_reason") == "stagnation")
 
     summary = {
         "run_name": run_name,
         "task_type": "programming",
         "benchmark": args.benchmark,
         "mode": args.mode,
+        "memory_type": args.memory_type,
+        "memory_budget": args.memory_budget if args.memory_type == "smart" else None,
+        "stop_on_stagnation": args.stop_on_stagnation,
+        "stagnation_stops": stagnated,
         "profile": args.profile,
         "model": llm.model,
         "max_trials": preset["max_trials"],
@@ -114,7 +134,8 @@ def main() -> None:
         "avg_trials": round(avg_trials, 3),
         "total_prompt_tokens": total_p,
         "total_completion_tokens": total_c,
-        "avg_tokens_per_task": round((total_p + total_c) / len(records), 1) if records else 0.0,
+        "avg_tokens_per_task": round(avg_tokens, 1),
+        "acc_per_1k_tokens": round(eff_per_1k, 2),
         **cm,
     }
 

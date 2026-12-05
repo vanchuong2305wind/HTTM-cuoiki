@@ -134,11 +134,13 @@ class ReasoningReflector(BaseReflector):
         self,
         llm: BaseLLMClient,
         use_gt_context: bool = False,
+        structured: bool = False,
         temperature: float = 0.0,
         max_tokens: int = 256,
     ):
         self.llm = llm
         self.use_gt_context = use_gt_context
+        self.structured = structured
         self.temperature = temperature
         self.max_tokens = max_tokens
 
@@ -156,6 +158,7 @@ class ReasoningReflector(BaseReflector):
             trajectory_text=str(trajectory),
             memory=memory,
             context=context,
+            structured=self.structured,
         )
         resp = self.llm.chat(messages, temperature=self.temperature, max_tokens=self.max_tokens)
         return resp.content.strip(), resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
@@ -167,6 +170,7 @@ class ReasoningExperimentRunner:
       - cot_only, cot_reflexion
       - cot_gt_only, cot_gt_epm, cot_gt_reflexion, cot_gt_epm_reflexion
       - react_only, react_reflexion
+    Supports both paper FIFO memory (`memory_type="fifo"`) and structured token-budgeted memory (`memory_type="smart"`).
     """
 
     def __init__(
@@ -179,6 +183,11 @@ class ReasoningExperimentRunner:
         max_react_steps: int = 6,
         env_mode: str = "local",
         temperature: float = 0.0,
+        memory_type: str = "fifo",
+        memory_token_budget: int = 180,
+        stop_on_stagnation: bool = False,
+        memory_bank_path: Optional[str] = None,
+        use_cross_task_bank: bool = False,
     ):
         self.llm = llm
         self.strategy = strategy
@@ -188,6 +197,11 @@ class ReasoningExperimentRunner:
         self.max_react_steps = max_react_steps
         self.env_mode = env_mode
         self.temperature = temperature
+        self.memory_type = memory_type
+        self.memory_token_budget = memory_token_budget
+        self.stop_on_stagnation = stop_on_stagnation
+        self.memory_bank_path = memory_bank_path
+        self.use_cross_task_bank = use_cross_task_bank
 
     def solve(self, item: Dict[str, Any]) -> Dict[str, Any]:
         s = self.strategy
@@ -216,10 +230,10 @@ class ReasoningExperimentRunner:
         reflector = ReasoningReflector(
             llm=self.llm,
             use_gt_context=use_gt,
+            structured=(self.memory_type == "smart"),
             temperature=self.temperature,
         )
 
-        # Baselines marked `_only` without reflection/EPM still allow multi-trial retry if max_trials > 1
         runner = ReflexionRunner(
             actor=actor,
             evaluator=evaluator,
@@ -229,6 +243,11 @@ class ReasoningExperimentRunner:
             use_self_reflection=use_reflection,
             max_consecutive_failures=self.max_consecutive_failures,
             stop_on_pass=True,
+            memory_type=self.memory_type,
+            memory_token_budget=self.memory_token_budget,
+            stop_on_stagnation=self.stop_on_stagnation,
+            memory_bank_path=self.memory_bank_path,
+            use_cross_task_bank=self.use_cross_task_bank,
         )
         ep = runner.run(task_id=item["task_id"], task=item)
 
@@ -238,6 +257,9 @@ class ReasoningExperimentRunner:
             "question": item["question"],
             "gold_answer": item["answer"],
             "strategy": s,
+            "memory_type": self.memory_type,
+            "stop_reason": ep.metadata.get("stop_reason", "max_trials"),
+            "memory_stats": ep.metadata.get("memory_stats", {}),
             "passed": ep.passed,
             "final_answer": ep.final_output,
             "best_f1": best_f1,

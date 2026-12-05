@@ -116,6 +116,14 @@
             </select>
           </div>
 
+          <div class="field">
+            <label for="memory-type">Cơ chế bộ nhớ dài hạn (mem)</label>
+            <select id="memory-type">
+              <option value="fifo">FIFO Sliding Window (bài gốc Shinn et al.)</option>
+              <option value="smart">Smart Memory (cấu trúc + lọc trùng + ngân sách token)</option>
+            </select>
+          </div>
+
           <div class="grid-2">
             <div class="field">
               <label for="max-trials">Max trials (T)</label>
@@ -124,6 +132,23 @@
             <div class="field">
               <label for="memory-cap">Bộ nhớ (Ω)</label>
               <input type="number" id="memory-cap" min="0" max="5" value="1" />
+            </div>
+          </div>
+
+          <div id="smart-mem-params" class="hidden">
+            <div class="grid-2">
+              <div class="field">
+                <label for="memory-budget">Ngân sách mem (tokens)</label>
+                <input type="number" id="memory-budget" min="40" max="600" step="20" value="160" />
+              </div>
+              <div class="field">
+                <label for="score-threshold">Ngưỡng đạt (τ, tùy chọn)</label>
+                <input type="number" id="score-threshold" min="0.1" max="1.0" step="0.1" placeholder="1.0" />
+              </div>
+            </div>
+            <div class="field checkbox-row">
+              <input type="checkbox" id="stop-on-stagnation" checked />
+              <label for="stop-on-stagnation">Dừng sớm khi lặp lỗi (Stagnation) để tiết kiệm token</label>
             </div>
           </div>
 

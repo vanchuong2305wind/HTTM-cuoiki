@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .memory import EpisodicMemory
+from .smart_memory import SmartEpisodicMemory, estimate_tokens
 from .types import EpisodeResult, EvalResult, TrialRecord
 
 
@@ -35,8 +36,20 @@ class BaseReflector(ABC):
         """Generate verbal self-reflection and return (reflection_text, prompt_tokens, completion_tokens, latency_ms)."""
 
 
+def _extract_query_text(task: Any) -> str:
+    if isinstance(task, dict):
+        return " ".join(str(task.get(k, "")) for k in ("prompt", "question", "description", "entry_point"))
+    return str(task)
+
+
 class ReflexionRunner:
-    """Implements Algorithm 1 from Shinn et al. (2023): iterative trial-evaluation-reflection loop."""
+    """
+    Implements Algorithm 1 from Shinn et al. (2023) with optional extensions:
+      - `memory_type="fifo"`: exact sliding-window memory from the original paper.
+      - `memory_type="smart"`: structured, deduplicated, relevance-ranked, token-budgeted memory.
+      - `score_threshold`: acceptance score threshold tau (default 1.0 or binary `eval_res.passed`).
+      - `stop_on_stagnation`: stops early when consecutive failed trials repeat identical feedback with no score gain.
+    """
 
     def __init__(
         self,
@@ -48,6 +61,12 @@ class ReflexionRunner:
         use_self_reflection: bool = True,
         max_consecutive_failures: Optional[int] = None,
         stop_on_pass: bool = True,
+        memory_type: str = "fifo",
+        memory_token_budget: int = 180,
+        score_threshold: Optional[float] = None,
+        stop_on_stagnation: bool = False,
+        memory_bank_path: Optional[str] = None,
+        use_cross_task_bank: bool = False,
     ):
         self.actor = actor
         self.evaluator = evaluator
@@ -57,19 +76,52 @@ class ReflexionRunner:
         self.use_self_reflection = use_self_reflection
         self.max_consecutive_failures = max_consecutive_failures
         self.stop_on_pass = stop_on_pass
+        self.memory_type = memory_type
+        self.memory_token_budget = memory_token_budget
+        self.score_threshold = score_threshold
+        self.stop_on_stagnation = stop_on_stagnation
+        self.memory_bank_path = memory_bank_path
+        self.use_cross_task_bank = use_cross_task_bank
 
     def run(self, task_id: str, task: Any) -> EpisodeResult:
-        memory = EpisodicMemory(capacity=self.memory_capacity)
+        use_smart = self.memory_type == "smart"
+        fifo_mem = EpisodicMemory(capacity=self.memory_capacity)
+        smart_mem = SmartEpisodicMemory(
+            capacity=max(self.memory_capacity, 4),
+            max_tokens=self.memory_token_budget,
+            bank_path=self.memory_bank_path,
+        )
+
         trials: List[TrialRecord] = []
         total_prompt = 0
         total_completion = 0
         consecutive_failures = 0
         last_output = ""
         episode_passed = False
+        stop_reason = "max_trials"
+        last_mem_stats: Dict[str, int] = {}
+        query_base = _extract_query_text(task)
 
         for t in range(self.max_trials):
-            mem_snapshot = memory.get_all()
             prev_trial = trials[-1] if trials else None
+            if use_smart:
+                query = query_base
+                if prev_trial is not None and prev_trial.eval_result.feedback:
+                    query = f"{query_base} {prev_trial.eval_result.feedback}"
+                mem_snapshot, last_mem_stats = smart_mem.retrieve(
+                    query=query,
+                    current_trial=t,
+                    include_bank=self.use_cross_task_bank,
+                )
+            else:
+                mem_snapshot = fifo_mem.get_all()
+                last_mem_stats = {
+                    "entries_total": len(mem_snapshot),
+                    "entries_selected": len(mem_snapshot),
+                    "memory_tokens_used": sum(estimate_tokens(m) for m in mem_snapshot),
+                    "raw_memory_tokens": sum(estimate_tokens(m) for m in mem_snapshot),
+                    "dedup_skipped": 0,
+                }
 
             trajectory, output, p_tok, c_tok, lat_ms = self.actor.act(
                 task=task,
@@ -78,24 +130,52 @@ class ReflexionRunner:
             )
             eval_res = self.evaluator.evaluate(task=task, trajectory=trajectory, output=output)
 
+            # Support custom acceptance threshold tau if explicitly configured
+            trial_passed = eval_res.passed
+            if (not trial_passed) and (self.score_threshold is not None) and (eval_res.score >= self.score_threshold):
+                trial_passed = True
+                eval_res.passed = True
+
             ref_text: Optional[str] = None
             ref_p_tok = 0
             ref_c_tok = 0
             ref_lat = 0.0
 
             last_output = output
-            if eval_res.passed:
+            if trial_passed:
                 episode_passed = True
                 consecutive_failures = 0
             else:
                 consecutive_failures += 1
 
-            # Only reflect when the trial failed and there is another trial ahead
-            should_stop = (eval_res.passed and self.stop_on_pass) or (t == self.max_trials - 1)
-            if self.max_consecutive_failures is not None and consecutive_failures >= self.max_consecutive_failures:
-                should_stop = True
+            # Detect stagnation: repeated identical failure feedback + no score improvement
+            is_stagnated = False
+            if (
+                self.stop_on_stagnation
+                and (not trial_passed)
+                and prev_trial is not None
+                and (not prev_trial.eval_result.passed)
+                and eval_res.score <= prev_trial.eval_result.score
+                and eval_res.feedback
+                and eval_res.feedback.strip() == prev_trial.eval_result.feedback.strip()
+            ):
+                is_stagnated = True
 
-            if (not eval_res.passed) and (not should_stop) and self.use_self_reflection and self.reflector is not None:
+            should_stop = False
+            if trial_passed and self.stop_on_pass:
+                should_stop = True
+                stop_reason = "passed"
+            elif is_stagnated:
+                should_stop = True
+                stop_reason = "stagnation"
+            elif self.max_consecutive_failures is not None and consecutive_failures >= self.max_consecutive_failures:
+                should_stop = True
+                stop_reason = "consecutive_failures"
+            elif t == self.max_trials - 1:
+                should_stop = True
+                stop_reason = "max_trials"
+
+            if (not trial_passed) and (not should_stop) and self.use_self_reflection and self.reflector is not None:
                 ref_text, ref_p_tok, ref_c_tok, ref_lat = self.reflector.reflect(
                     task=task,
                     trajectory=trajectory,
@@ -103,7 +183,17 @@ class ReflexionRunner:
                     eval_result=eval_res,
                     memory=mem_snapshot,
                 )
-                memory.add(ref_text)
+                if use_smart:
+                    severity = 1.0 - max(0.0, min(1.0, eval_res.score))
+                    smart_mem.add(
+                        ref_text,
+                        trial=t,
+                        severity=max(0.2, severity),
+                        task_id=task_id,
+                        persist_to_bank=self.use_cross_task_bank,
+                    )
+                else:
+                    fifo_mem.add(ref_text)
 
             trial_p = p_tok + ref_p_tok
             trial_c = c_tok + ref_c_tok
@@ -135,4 +225,9 @@ class ReflexionRunner:
             trials=trials,
             total_prompt_tokens=total_prompt,
             total_completion_tokens=total_completion,
+            metadata={
+                "memory_type": self.memory_type,
+                "stop_reason": stop_reason,
+                "memory_stats": last_mem_stats,
+            },
         )

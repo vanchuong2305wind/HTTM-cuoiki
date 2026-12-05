@@ -77,6 +77,7 @@ def build_code_reflection_messages(
     test_feedback: str,
     memory: List[str],
     use_test_generation: bool = True,
+    structured: bool = False,
 ) -> List[Dict[str, str]]:
     parts = [
         f"Function specification:\n```python\n{prompt}\n```",
@@ -91,7 +92,16 @@ def build_code_reflection_messages(
         )
     if memory:
         parts.append("Previous reflections:\n" + "\n".join(f"- {m}" for m in memory))
-    parts.append("Provide a short, actionable self-reflection:")
+
+    if structured:
+        parts.append(
+            "Respond strictly in 3 concise lines (no code):\n"
+            "ErrorType: <logic | edge_case | syntax | type_error | test_mismatch>\n"
+            "Cause: <one concise sentence diagnosing the failure>\n"
+            "Rule: <one concrete fix rule to follow in the next implementation>"
+        )
+    else:
+        parts.append("Provide a short, actionable self-reflection:")
     return [
         {"role": "system", "content": CODE_REFLECT_SYSTEM},
         {"role": "user", "content": "\n\n".join(parts)},

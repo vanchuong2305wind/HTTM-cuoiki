@@ -41,6 +41,10 @@ def main() -> None:
     parser.add_argument("--max-trials", type=int, default=4)
     parser.add_argument("--max-consec-fail", type=int, default=3)
     parser.add_argument("--memory-capacity", type=int, default=3)
+    parser.add_argument("--memory-type", choices=["fifo", "smart"], default="fifo")
+    parser.add_argument("--memory-budget", type=int, default=180)
+    parser.add_argument("--stop-on-stagnation", action="store_true")
+    parser.add_argument("--cross-task-bank", action="store_true")
     parser.add_argument("--max-react-steps", type=int, default=6)
     parser.add_argument("--env-mode", choices=["local", "wikipedia"], default="local")
     parser.add_argument("--temperature", type=float, default=0.0)
@@ -58,7 +62,8 @@ def main() -> None:
     if args.limit is not None:
         items = items[: args.limit]
 
-    run_name = f"hotpot_{args.strategy}_{args.profile}_mem{args.memory_capacity}"
+    mem_suffix = f"mem{args.memory_capacity}" if args.memory_type == "fifo" else f"smart{args.memory_budget}"
+    run_name = f"hotpot_{args.strategy}_{args.profile}_{mem_suffix}"
     out_dir = Path(args.out_dir or f"results/runs/{run_name}")
     out_dir.mkdir(parents=True, exist_ok=True)
     log_path = out_dir / "records.jsonl"
@@ -71,6 +76,7 @@ def main() -> None:
             print(f"Resuming {run_name}: {len(completed)}/{len(items)} already completed.")
 
     llm = load_llm_from_profile(args.profile, model_override=args.model)
+    bank_path = str(out_dir / "memory_bank.jsonl") if args.cross_task_bank else None
     runner = ReasoningExperimentRunner(
         llm=llm,
         strategy=args.strategy,
@@ -80,6 +86,11 @@ def main() -> None:
         max_react_steps=args.max_react_steps,
         env_mode=args.env_mode,
         temperature=args.temperature,
+        memory_type=args.memory_type,
+        memory_token_budget=args.memory_budget,
+        stop_on_stagnation=args.stop_on_stagnation,
+        memory_bank_path=bank_path,
+        use_cross_task_bank=args.cross_task_bank,
     )
 
     records: List[Dict] = []
@@ -100,6 +111,9 @@ def main() -> None:
     avg_trials = sum(r["num_trials"] for r in records) / n if n else 0.0
     total_p = sum(r["total_prompt_tokens"] for r in records)
     total_c = sum(r["total_completion_tokens"] for r in records)
+    avg_tokens = (total_p + total_c) / n if n else 0.0
+    eff_per_1k = (em_acc * 100.0) / (avg_tokens / 1000.0) if avg_tokens > 0 else 0.0
+    stagnated = sum(1 for r in records if r.get("stop_reason") == "stagnation")
     curve = compute_cumulative_success(records, max_trials=max_trials)
 
     summary = {
@@ -107,6 +121,10 @@ def main() -> None:
         "task_type": "reasoning",
         "benchmark": "hotpotqa",
         "strategy": args.strategy,
+        "memory_type": args.memory_type,
+        "memory_budget": args.memory_budget if args.memory_type == "smart" else None,
+        "stop_on_stagnation": args.stop_on_stagnation,
+        "stagnation_stops": stagnated,
         "profile": args.profile,
         "model": llm.model,
         "n": n,
@@ -119,7 +137,8 @@ def main() -> None:
         "cumulative_success": [round(x, 4) for x in curve],
         "total_prompt_tokens": total_p,
         "total_completion_tokens": total_c,
-        "avg_tokens_per_task": round((total_p + total_c) / n, 1) if n else 0.0,
+        "avg_tokens_per_task": round(avg_tokens, 1),
+        "acc_per_1k_tokens": round(eff_per_1k, 2),
     }
 
     summary_path = out_dir / "summary.json"

@@ -201,6 +201,13 @@ def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
         domain = payload.get("domain", "programming")
         offline_mock = bool(payload.get("offline_mock", False))
         temperature = float(payload.get("temperature", 0.0))
+        memory_type = payload.get("memory_type", "fifo")
+        if memory_type not in ("fifo", "smart"):
+            return jsonify({"error": f"Invalid memory_type: {memory_type}"}), 400
+        memory_budget = int(payload.get("memory_budget", 180))
+        stop_on_stagnation = bool(payload.get("stop_on_stagnation", False))
+        raw_thresh = payload.get("score_threshold", None)
+        score_threshold = float(raw_thresh) if (raw_thresh not in (None, "")) else None
 
         try:
             if domain == "programming":
@@ -234,7 +241,11 @@ def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
                     if problem is None:
                         return jsonify({"error": f"Không tìm thấy bài toán {task_id} trong {ds_name}."}), 404
 
-                llm = build_offline_programming_mock(problem, mode) if offline_mock else _build_client(payload)
+                llm = (
+                    build_offline_programming_mock(problem, mode, memory_type=memory_type)
+                    if offline_mock
+                    else _build_client(payload)
+                )
                 runner = ProgrammingExperimentRunner(
                     llm=llm,
                     max_trials=max_trials,
@@ -243,6 +254,10 @@ def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
                     use_self_reflection=flags["use_self_reflection"],
                     max_generated_tests=max_tests,
                     temperature=temperature,
+                    memory_type=memory_type,
+                    memory_token_budget=memory_budget,
+                    score_threshold=score_threshold,
+                    stop_on_stagnation=stop_on_stagnation,
                 )
                 result = runner.solve(problem)
                 int_pass = bool(result["internal_passed"])
@@ -293,7 +308,11 @@ def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
                     if item is None:
                         return jsonify({"error": f"Không tìm thấy câu hỏi {task_id} trong HotPotQA."}), 404
 
-                llm = build_offline_reasoning_mock(item, strategy) if offline_mock else _build_client(payload)
+                llm = (
+                    build_offline_reasoning_mock(item, strategy, memory_type=memory_type)
+                    if offline_mock
+                    else _build_client(payload)
+                )
                 runner = ReasoningExperimentRunner(
                     llm=llm,
                     strategy=strategy,
@@ -302,6 +321,9 @@ def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
                     memory_capacity=mem_cap,
                     env_mode=env_mode,
                     temperature=temperature,
+                    memory_type=memory_type,
+                    memory_token_budget=memory_budget,
+                    stop_on_stagnation=stop_on_stagnation,
                 )
                 result = runner.solve(item)
                 result["domain"] = "reasoning"
