@@ -1,0 +1,375 @@
+"""Minimalist local Flask web workbench for Reflexion experiments and trace inspection."""
+
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any, Dict, List
+
+import yaml
+from flask import Flask, jsonify, render_template, request, send_from_directory
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from src.llm.client import OpenAICompatClient
+from src.programming.agent import ProgrammingExperimentRunner
+from src.reasoning.agent import ReasoningExperimentRunner
+from web.offline_mock import build_offline_programming_mock, build_offline_reasoning_mock
+
+
+DATASET_FILES = {
+    "humaneval": ROOT_DIR / "data" / "processed" / "humaneval.jsonl",
+    "mbpp": ROOT_DIR / "data" / "processed" / "mbpp_test.jsonl",
+    "hotpotqa": ROOT_DIR / "data" / "processed" / "hotpotqa_100.jsonl",
+}
+
+PAPER_REFERENCE = {
+    "programming_table1_table2": [
+        {"benchmark": "HumanEval (Python)", "base": 80.1, "reflexion": 91.0, "tp": 0.99, "fn": 0.40, "fp": 0.01, "tn": 0.60},
+        {"benchmark": "MBPP (Python)", "base": 80.1, "reflexion": 77.1, "tp": 0.84, "fn": 0.59, "fp": 0.16, "tn": 0.41},
+        {"benchmark": "HumanEval (Rust - 50 hardest)", "base": 60.0, "reflexion": 68.0, "tp": 0.87, "fn": 0.37, "fp": 0.13, "tn": 0.63},
+        {"benchmark": "MBPP (Rust)", "base": 70.9, "reflexion": 75.4, "tp": 0.84, "fn": 0.51, "fp": 0.16, "tn": 0.49},
+        {"benchmark": "Leetcode Hard (Python)", "base": 7.5, "reflexion": 15.0, "tp": None, "fn": None, "fp": None, "tn": None},
+    ],
+    "programming_ablation_table3": [
+        {"approach": "Base model", "test_gen": False, "self_reflection": False, "pass_at_1": 60.0},
+        {"approach": "Test generation omission", "test_gen": False, "self_reflection": True, "pass_at_1": 52.0},
+        {"approach": "Self-reflection omission", "test_gen": True, "self_reflection": False, "pass_at_1": 60.0},
+        {"approach": "Reflexion", "test_gen": True, "self_reflection": True, "pass_at_1": 68.0},
+    ],
+    "reasoning_table5": [
+        {"setup": "CoT (GT) + text-davinci-003", "baseline": 60.0, "reflexion": 77.0, "delta": "+17.0%"},
+        {"setup": "CoT (GT) + gpt-3.5-turbo", "baseline": 57.0, "reflexion": 71.0, "delta": "+14.0%"},
+        {"setup": "CoT (GT) + gpt-4", "baseline": 68.0, "reflexion": 80.0, "delta": "+12.0%"},
+        {"setup": "ReAct + text-davinci-003", "baseline": 30.0, "reflexion": 55.0, "delta": "+25.0%"},
+        {"setup": "ReAct + gpt-3.5-turbo", "baseline": 26.0, "reflexion": 38.0, "delta": "+12.0%"},
+        {"setup": "ReAct + gpt-4", "baseline": 39.0, "reflexion": 51.0, "delta": "+12.0%"},
+    ],
+}
+
+PROG_MODE_FLAGS = {
+    "base": {"max_trials": 1, "use_test_generation": False, "use_self_reflection": False},
+    "no_test": {"max_trials": 3, "use_test_generation": False, "use_self_reflection": True},
+    "no_reflection": {"max_trials": 3, "use_test_generation": True, "use_self_reflection": False},
+    "reflexion": {"max_trials": 3, "use_test_generation": True, "use_self_reflection": True},
+}
+
+
+def _load_jsonl_cached() -> Dict[str, List[Dict[str, Any]]]:
+    loaded: Dict[str, List[Dict[str, Any]]] = {}
+    for name, path in DATASET_FILES.items():
+        if path.exists():
+            with path.open("r", encoding="utf-8") as f:
+                loaded[name] = [json.loads(line) for line in f if line.strip()]
+        else:
+            loaded[name] = []
+    return loaded
+
+
+def _load_model_profiles() -> Dict[str, Dict[str, Any]]:
+    cfg_path = ROOT_DIR / "configs" / "models.yaml"
+    if not cfg_path.exists():
+        return {}
+    with cfg_path.open("r", encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+    return data.get("profiles", {})
+
+
+def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
+    app = Flask(
+        __name__,
+        template_folder=str(ROOT_DIR / "web" / "templates"),
+        static_folder=str(ROOT_DIR / "web" / "static"),
+    )
+
+    datasets = _load_jsonl_cached()
+    runs_root = runs_dir or (ROOT_DIR / "results" / "runs")
+    figs_root = figures_dir or (ROOT_DIR / "results" / "figures")
+
+    @app.route("/")
+    def index():
+        return render_template("index.html")
+
+    @app.route("/api/config")
+    def api_config():
+        profiles = _load_model_profiles()
+        safe_profiles = []
+        for name, spec in profiles.items():
+            env_name = spec.get("api_key_env", "OPENAI_API_KEY")
+            base_url = spec.get("base_url", "")
+            is_local = "localhost" in base_url or "127.0.0.1" in base_url
+            safe_profiles.append(
+                {
+                    "name": name,
+                    "model": spec.get("model", ""),
+                    "base_url": base_url,
+                    "api_key_env": env_name,
+                    "key_configured": bool(os.getenv(env_name)) or is_local,
+                    "is_local": is_local,
+                }
+            )
+        return jsonify(
+            {
+                "profiles": safe_profiles,
+                "datasets": {k: len(v) for k, v in datasets.items()},
+                "paper_reference": PAPER_REFERENCE,
+            }
+        )
+
+    @app.route("/api/datasets/<name>")
+    def api_dataset_list(name: str):
+        if name not in datasets:
+            return jsonify({"error": f"Unknown dataset: {name}"}), 404
+        items = datasets[name]
+        q = request.args.get("q", "").strip().lower()
+        offset = max(0, int(request.args.get("offset", 0)))
+        limit = min(100, max(1, int(request.args.get("limit", 25))))
+
+        if q:
+            filtered = []
+            for item in items:
+                haystack = " ".join(
+                    str(item.get(k, ""))
+                    for k in ("task_id", "entry_point", "question", "description", "prompt")
+                ).lower()
+                if q in haystack:
+                    filtered.append(item)
+        else:
+            filtered = items
+
+        page = filtered[offset : offset + limit]
+        compact = []
+        for item in page:
+            if name in ("humaneval", "mbpp"):
+                compact.append(
+                    {
+                        "task_id": item["task_id"],
+                        "entry_point": item["entry_point"],
+                        "preview": (item.get("description") or item["prompt"]).strip().splitlines()[0][:120],
+                    }
+                )
+            else:
+                compact.append(
+                    {
+                        "task_id": item["task_id"],
+                        "question": item["question"],
+                        "answer": item["answer"],
+                        "type": item.get("type", ""),
+                        "level": item.get("level", ""),
+                    }
+                )
+        return jsonify({"dataset": name, "total": len(filtered), "offset": offset, "limit": limit, "items": compact})
+
+    @app.route("/api/datasets/<name>/<path:task_id>")
+    def api_dataset_item(name: str, task_id: str):
+        if name not in datasets:
+            return jsonify({"error": f"Unknown dataset: {name}"}), 404
+        for item in datasets[name]:
+            if item["task_id"] == task_id:
+                return jsonify(item)
+        return jsonify({"error": f"Task not found: {task_id}"}), 404
+
+    def _build_client(payload: Dict[str, Any]):
+        profiles = _load_model_profiles()
+        profile_name = payload.get("profile", "groq_llama8b")
+        if profile_name not in profiles:
+            raise ValueError(f"Unknown model profile: {profile_name}")
+        spec = profiles[profile_name]
+        base_url = spec["base_url"]
+        env_name = spec.get("api_key_env", "OPENAI_API_KEY")
+        is_local = "localhost" in base_url or "127.0.0.1" in base_url
+        # Request-scoped API key takes precedence; never stored on disk
+        api_key = (payload.get("api_key") or "").strip() or os.getenv(env_name, "")
+        if not api_key and not is_local:
+            raise ValueError(
+                f"Chưa có API key cho profile '{profile_name}'. Nhập API key vào ô cấu hình hoặc đặt biến môi trường {env_name}."
+            )
+        model_name = (payload.get("model_override") or "").strip() or spec["model"]
+        return OpenAICompatClient(
+            model=model_name,
+            base_url=base_url,
+            api_key=api_key or "ollama",
+            api_key_env=env_name,
+            cache_path=str(ROOT_DIR / "results" / "cache" / "llm_cache.sqlite"),
+        )
+
+    @app.route("/api/run", methods=["POST"])
+    def api_run():
+        payload = request.get_json(silent=True) or {}
+        domain = payload.get("domain", "programming")
+        offline_mock = bool(payload.get("offline_mock", False))
+        temperature = float(payload.get("temperature", 0.0))
+
+        try:
+            if domain == "programming":
+                mode = payload.get("mode", "reflexion")
+                if mode not in PROG_MODE_FLAGS:
+                    return jsonify({"error": f"Invalid mode: {mode}"}), 400
+                flags = dict(PROG_MODE_FLAGS[mode])
+                max_trials = int(payload.get("max_trials", flags["max_trials"]))
+                if mode == "base":
+                    max_trials = 1
+                max_tests = int(payload.get("max_tests", 6))
+                mem_cap = int(payload.get("memory_capacity", 1))
+
+                if payload.get("use_custom"):
+                    entry_point = (payload.get("custom_entry_point") or "solve").strip()
+                    prompt_text = payload.get("custom_prompt", "").strip()
+                    gt_test = payload.get("custom_test", "").strip()
+                    if not prompt_text:
+                        return jsonify({"error": "Vui lòng nhập đặc tả hàm Python."}), 400
+                    problem = {
+                        "task_id": "Custom/001",
+                        "entry_point": entry_point,
+                        "prompt": prompt_text + ("\n" if not prompt_text.endswith("\n") else ""),
+                        "test": gt_test or f"assert callable({entry_point})",
+                        "benchmark": "mbpp",
+                    }
+                else:
+                    ds_name = payload.get("dataset", "humaneval")
+                    task_id = payload.get("task_id", "")
+                    problem = next((x for x in datasets.get(ds_name, []) if x["task_id"] == task_id), None)
+                    if problem is None:
+                        return jsonify({"error": f"Không tìm thấy bài toán {task_id} trong {ds_name}."}), 404
+
+                llm = build_offline_programming_mock(problem, mode) if offline_mock else _build_client(payload)
+                runner = ProgrammingExperimentRunner(
+                    llm=llm,
+                    max_trials=max_trials,
+                    memory_capacity=mem_cap,
+                    use_test_generation=flags["use_test_generation"],
+                    use_self_reflection=flags["use_self_reflection"],
+                    max_generated_tests=max_tests,
+                    temperature=temperature,
+                )
+                result = runner.solve(problem)
+                int_pass = bool(result["internal_passed"])
+                gt_pass = bool(result["gt_passed"])
+                if not flags["use_test_generation"]:
+                    cm_label = "N/A"
+                elif int_pass and gt_pass:
+                    cm_label = "TP"
+                elif int_pass and not gt_pass:
+                    cm_label = "FP"
+                elif not int_pass and gt_pass:
+                    cm_label = "FN"
+                else:
+                    cm_label = "TN"
+
+                result["cm_label"] = cm_label
+                result["domain"] = "programming"
+                result["mode"] = mode
+                result["model"] = llm.model
+                result["offline_mock"] = offline_mock
+                return jsonify(result)
+
+            if domain == "reasoning":
+                strategy = payload.get("strategy", "cot_gt_reflexion")
+                max_trials = int(payload.get("max_trials", 4))
+                mem_cap = int(payload.get("memory_capacity", 3))
+                env_mode = payload.get("env_mode", "local")
+                if strategy.endswith("_only") and temperature == 0.0:
+                    max_trials = 1
+
+                if payload.get("use_custom"):
+                    question = (payload.get("custom_question") or "").strip()
+                    answer = (payload.get("custom_answer") or "").strip()
+                    gt_ctx = (payload.get("custom_context") or "").strip()
+                    if not question or not answer:
+                        return jsonify({"error": "Vui lòng nhập cả câu hỏi và đáp án chuẩn."}), 400
+                    item = {
+                        "task_id": "CustomQA/001",
+                        "question": question,
+                        "answer": answer,
+                        "gt_context": gt_ctx,
+                        "paragraphs": [{"title": "Context", "text": gt_ctx}] if gt_ctx else [],
+                        "benchmark": "hotpotqa",
+                    }
+                else:
+                    task_id = payload.get("task_id", "")
+                    item = next((x for x in datasets.get("hotpotqa", []) if x["task_id"] == task_id), None)
+                    if item is None:
+                        return jsonify({"error": f"Không tìm thấy câu hỏi {task_id} trong HotPotQA."}), 404
+
+                llm = build_offline_reasoning_mock(item, strategy) if offline_mock else _build_client(payload)
+                runner = ReasoningExperimentRunner(
+                    llm=llm,
+                    strategy=strategy,
+                    max_trials=max_trials,
+                    max_consecutive_failures=3,
+                    memory_capacity=mem_cap,
+                    env_mode=env_mode,
+                    temperature=temperature,
+                )
+                result = runner.solve(item)
+                result["domain"] = "reasoning"
+                result["model"] = llm.model
+                result["offline_mock"] = offline_mock
+                return jsonify(result)
+
+            return jsonify({"error": f"Unknown domain: {domain}"}), 400
+        except Exception as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @app.route("/api/runs")
+    def api_runs():
+        items = []
+        if runs_root.exists():
+            for summary_path in sorted(runs_root.glob("*/summary.json")):
+                try:
+                    items.append(json.loads(summary_path.read_text(encoding="utf-8")))
+                except json.JSONDecodeError:
+                    continue
+        return jsonify({"runs": items})
+
+    @app.route("/api/runs/<run_name>/records")
+    def api_run_records(run_name: str):
+        target = (runs_root / run_name / "records.jsonl").resolve()
+        if not str(target).startswith(str(runs_root.resolve())) or not target.exists():
+            return jsonify({"error": f"Run records not found: {run_name}"}), 404
+
+        filt = request.args.get("filter", "all")
+        records = []
+        with target.open("r", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    records.append(json.loads(line))
+
+        def _matches(rec: Dict[str, Any]) -> bool:
+            is_prog = "gt_passed" in rec
+            passed = bool(rec["gt_passed"]) if is_prog else bool(rec.get("passed"))
+            if filt == "passed":
+                return passed
+            if filt == "failed":
+                return not passed
+            if filt == "recovered":
+                trials = rec.get("trials", [])
+                return passed and len(trials) > 1
+            if filt == "fp":
+                return is_prog and bool(rec.get("internal_passed")) and not bool(rec.get("gt_passed"))
+            return True
+
+        filtered = [r for r in records if _matches(r)]
+        return jsonify({"run_name": run_name, "total": len(filtered), "records": filtered[:100]})
+
+    @app.route("/api/figures")
+    def api_figures():
+        files = []
+        if figs_root.exists():
+            files = sorted(p.name for p in figs_root.glob("*.png"))
+        return jsonify({"figures": files})
+
+    @app.route("/api/figures/<path:filename>")
+    def api_figure_file(filename: str):
+        return send_from_directory(str(figs_root), filename)
+
+    return app
+
+
+if __name__ == "__main__":
+    app = create_app()
+    port = int(os.getenv("PORT", "5000"))
+    print(f"Reflexion Workbench running at http://127.0.0.1:{port}")
+    app.run(host="127.0.0.1", port=port, debug=False)

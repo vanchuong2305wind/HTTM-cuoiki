@@ -1,0 +1,110 @@
+"""Deterministic offline MockLLMClient builders for UI preview without API calls."""
+
+from typing import Dict, List
+
+from src.llm.mock_client import MockLLMClient
+
+
+def build_offline_programming_mock(problem: Dict, mode: str) -> MockLLMClient:
+    """
+    Build a deterministic offline mock client for a programming problem.
+    Demonstrates an initial failing implementation followed by reflection and recovery
+    using the dataset's reference solution (for UI inspection/testing only).
+    """
+    entry = problem["entry_point"]
+    prompt = problem["prompt"]
+    canonical = problem.get("canonical_solution", "")
+    benchmark = problem.get("benchmark", "humaneval")
+
+    if benchmark == "humaneval" and canonical:
+        fixed_code = f"```python\n{prompt}{canonical}\n```"
+    elif canonical:
+        fixed_code = f"```python\n{canonical}\n```"
+    else:
+        fixed_code = f"```python\n{prompt}    return None\n```"
+
+    buggy_code = f"```python\n{prompt}    # Initial flawed attempt\n    return None\n```"
+
+    # Extract up to 3 real asserts if MBPP, or synthesize simple smoke tests from docstring/entry_point
+    test_lines: List[str] = []
+    if problem.get("test_list"):
+        test_lines = problem["test_list"][:3]
+    else:
+        for line in prompt.splitlines():
+            s = line.strip()
+            if s.startswith(">>>") and entry in s:
+                call_expr = s.lstrip("> ").strip()
+                test_lines.append(f"assert {call_expr} is not None")
+        if not test_lines:
+            test_lines = [f"assert callable({entry})"]
+
+    gen_tests_resp = "```python\n" + "\n".join(test_lines[:4]) + "\n```"
+    reflection_resp = (
+        f"My initial implementation of `{entry}` returned a placeholder `None` instead of handling "
+        "the required specification logic and edge cases. In the next trial, I will implement the complete "
+        "algorithm matching the docstring and verify it against the failing assertions."
+    )
+
+    if mode == "base":
+        return MockLLMClient(responses=[buggy_code], model="offline-mock")
+    if mode == "no_test":
+        return MockLLMClient(
+            responses=[buggy_code, reflection_resp, fixed_code, reflection_resp, fixed_code],
+            model="offline-mock",
+        )
+    if mode == "no_reflection":
+        return MockLLMClient(
+            responses=[gen_tests_resp, buggy_code, fixed_code],
+            model="offline-mock",
+        )
+    return MockLLMClient(
+        responses=[gen_tests_resp, buggy_code, reflection_resp, fixed_code],
+        model="offline-mock",
+    )
+
+
+def build_offline_reasoning_mock(item: Dict, strategy: str) -> MockLLMClient:
+    """Build a deterministic offline mock client for a HotPotQA question."""
+    gold = item.get("answer", "unknown")
+    paragraphs = item.get("paragraphs", [])
+    first_title = paragraphs[0]["title"] if paragraphs else "Topic"
+    second_title = paragraphs[1]["title"] if len(paragraphs) > 1 else first_title
+
+    wrong_thought = (
+        "Thought: Based on an initial quick reading, I will guess a partial entity.\n"
+        "Action: Finish[unknown answer]"
+    )
+    correct_thought = (
+        f"Thought: Cross-checking the supporting facts carefully confirms the exact answer is {gold}.\n"
+        f"Action: Finish[{gold}]"
+    )
+    reflection = (
+        "My previous answer was too vague and did not strictly verify both supporting entities in the question. "
+        "In the next trial, I will align the exact entity mentioned in the supporting evidence before calling Finish."
+    )
+
+    if strategy.startswith("react"):
+        if "reflexion" not in strategy:
+            return MockLLMClient(
+                responses=[
+                    f"Thought 1: Search the first relevant topic.\nAction 1: Search[{first_title}]",
+                    "Thought 2: I am unsure, submitting an initial guess.\nAction 2: Finish[unknown answer]",
+                ],
+                model="offline-mock",
+            )
+        return MockLLMClient(
+            responses=[
+                f"Thought 1: Search the first topic.\nAction 1: Search[{first_title}]",
+                "Thought 2: Submit initial guess.\nAction 2: Finish[unknown answer]",
+                reflection,
+                f"Thought 1: Search the second supporting page.\nAction 1: Search[{second_title}]",
+                f"Thought 2: Supporting evidence gives the exact answer.\nAction 2: Finish[{gold}]",
+            ],
+            model="offline-mock",
+        )
+
+    if strategy.endswith("_only"):
+        return MockLLMClient(responses=[wrong_thought], model="offline-mock")
+    if strategy == "cot_gt_epm":
+        return MockLLMClient(responses=[wrong_thought, correct_thought], model="offline-mock")
+    return MockLLMClient(responses=[wrong_thought, reflection, correct_thought], model="offline-mock")

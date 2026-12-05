@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reflexion Workbench</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-title">REFLEXION</span>
+        <span class="brand-sub">Verbal Reinforcement Learning — Shinn et al. (NeurIPS 2023)</span>
+      </div>
+      <nav class="nav-tabs" aria-label="Điều hướng chính">
+        <button class="nav-tab active" data-tab="runner">Thử nghiệm</button>
+        <button class="nav-tab" data-tab="results">Kết quả &amp; Đối chiếu</button>
+        <button class="nav-tab" data-tab="datasets">Dữ liệu</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: INTERACTIVE RUNNER -->
+    <section id="tab-runner" class="tab-panel active">
+      <div class="workbench">
+        <aside class="sidebar">
+          <div class="panel-heading">Cấu hình lượt chạy</div>
+
+          <div class="field">
+            <label>Nhóm tác vụ</label>
+            <div class="segmented" id="domain-switch">
+              <button type="button" class="seg-btn active" data-domain="programming">Lập trình</button>
+              <button type="button" class="seg-btn" data-domain="reasoning">Suy luận QA</button>
+            </div>
+          </div>
+
+          <div id="prog-dataset-box" class="field">
+            <label for="prog-dataset">Tập dữ liệu</label>
+            <select id="prog-dataset">
+              <option value="humaneval">HumanEval (Python - 164 bài)</option>
+              <option value="mbpp">MBPP Test (Python - 257 bài)</option>
+            </select>
+          </div>
+
+          <div class="field checkbox-row">
+            <input type="checkbox" id="use-custom" />
+            <label for="use-custom">Tự nhập đề bài thay vì chọn từ tập dữ liệu</label>
+          </div>
+
+          <div id="preset-task-box">
+            <div class="field">
+              <label for="task-filter">Lọc bài toán</label>
+              <input type="text" id="task-filter" placeholder="Nhập ID, tên hàm hoặc từ khóa..." />
+            </div>
+            <div class="field">
+              <label for="task-select">Chọn mẫu</label>
+              <select id="task-select" size="5"></select>
+            </div>
+          </div>
+
+          <div id="custom-prog-box" class="hidden">
+            <div class="field">
+              <label for="custom-entry">Tên hàm (entry_point)</label>
+              <input type="text" id="custom-entry" value="solve" />
+            </div>
+            <div class="field">
+              <label for="custom-prompt">Đặc tả hàm Python</label>
+              <textarea id="custom-prompt" rows="5" placeholder='def solve(nums: list[int]) -> int:&#10;    """Return ..."""'></textarea>
+            </div>
+            <div class="field">
+              <label for="custom-test">Assertion kiểm thử ground-truth (tùy chọn)</label>
+              <textarea id="custom-test" rows="2" placeholder="assert solve([1, 2]) == 3"></textarea>
+            </div>
+          </div>
+
+          <div id="custom-qa-box" class="hidden">
+            <div class="field">
+              <label for="custom-question">Câu hỏi</label>
+              <textarea id="custom-question" rows="2" placeholder="Nhập câu hỏi suy luận nhiều bước..."></textarea>
+            </div>
+            <div class="field">
+              <label for="custom-answer">Đáp án chuẩn (Exact Match)</label>
+              <input type="text" id="custom-answer" placeholder="Đáp án ngắn" />
+            </div>
+            <div class="field">
+              <label for="custom-context">Ngữ cảnh (tùy chọn cho CoT-GT)</label>
+              <textarea id="custom-context" rows="3" placeholder="Đoạn văn chứa thông tin..."></textarea>
+            </div>
+          </div>
+
+          <hr class="rule" />
+
+          <div id="prog-strategy-box" class="field">
+            <label for="prog-mode">Chế độ (Ablation Table 3)</label>
+            <select id="prog-mode">
+              <option value="reflexion">Reflexion (Test Gen + Self-Reflection)</option>
+              <option value="base">Base model (1 lượt, không test/phản chiếu)</option>
+              <option value="no_test">Test generation omission (bỏ sinh test)</option>
+              <option value="no_reflection">Self-reflection omission (bỏ phản chiếu)</option>
+            </select>
+          </div>
+
+          <div id="qa-strategy-box" class="field hidden">
+            <label for="qa-strategy">Chiến lược (HotPotQA Fig. 4)</label>
+            <select id="qa-strategy">
+              <option value="cot_gt_reflexion">CoT (GT) + Reflexion</option>
+              <option value="cot_gt_epm_reflexion">CoT (GT) + EPM + Reflexion</option>
+              <option value="cot_gt_epm">CoT (GT) + EPM (không phản chiếu)</option>
+              <option value="cot_gt_only">CoT (GT) only (baseline)</option>
+              <option value="react_reflexion">ReAct + Reflexion</option>
+              <option value="react_only">ReAct only (baseline)</option>
+              <option value="cot_reflexion">CoT + Reflexion (không ngữ cảnh)</option>
+              <option value="cot_only">CoT only</option>
+            </select>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="max-trials">Max trials (T)</label>
+              <input type="number" id="max-trials" min="1" max="10" value="3" />
+            </div>
+            <div class="field">
+              <label for="memory-cap">Bộ nhớ (Ω)</label>
+              <input type="number" id="memory-cap" min="0" max="5" value="1" />
+            </div>
+          </div>
+
+          <div id="prog-extra-params" class="grid-2">
+            <div class="field">
+              <label for="max-tests">Số test tự sinh (n)</label>
+              <input type="number" id="max-tests" min="1" max="12" value="6" />
+            </div>
+            <div class="field">
+              <label for="temperature">Temperature</label>
+              <input type="number" id="temperature" min="0" max="1" step="0.1" value="0.0" />
+            </div>
+          </div>
+
+          <div id="qa-extra-params" class="field hidden">
+            <label for="env-mode">Môi trường tra cứu ReAct</label>
+            <select id="env-mode">
+              <option value="local">Local distractor corpus (ổn định, offline)</option>
+              <option value="wikipedia">Wikipedia API trực tuyến</option>
+            </select>
+          </div>
+
+          <hr class="rule" />
+
+          <div class="field checkbox-row">
+            <input type="checkbox" id="offline-mock" checked />
+            <label for="offline-mock">Chế độ mô phỏng offline (xem luồng không tốn API)</label>
+          </div>
+
+          <div id="llm-config-box">
+            <div class="field">
+              <label for="profile-select">Model profile (configs/models.yaml)</label>
+              <select id="profile-select"></select>
+              <div id="profile-hint" class="hint"></div>
+            </div>
+            <div class="field">
+              <label for="api-key">API Key (chỉ dùng cho phiên này, không lưu)</label>
+              <input type="password" id="api-key" placeholder="Bỏ trống nếu đã đặt biến môi trường" autocomplete="off" />
+            </div>
+          </div>
+
+          <button type="button" id="run-btn" class="btn-primary">Chạy thử nghiệm</button>
+          <div id="run-error" class="error-box hidden"></div>
+        </aside>
+
+        <div class="workspace">
+          <div class="block" id="task-preview-block">
+            <div class="block-header">
+              <span class="block-title" id="preview-title">Đề bài đang chọn</span>
+              <span class="mono muted" id="preview-meta"></span>
+            </div>
+            <pre class="code-view" id="preview-body">Đang tải dữ liệu...</pre>
+          </div>
+
+          <div id="result-area" class="hidden">
+            <div class="summary-strip" id="summary-strip"></div>
+
+            <div id="gen-tests-block" class="block hidden">
+              <div class="block-header">
+                <span class="block-title">Bộ Unit Test tự sinh (lọc AST)</span>
+                <span class="mono muted" id="gen-tests-count"></span>
+              </div>
+              <pre class="code-view" id="gen-tests-body"></pre>
+            </div>
+
+            <div class="section-label">Diễn tiến từng lượt thử (Algorithm 1)</div>
+            <div id="trials-container"></div>
+          </div>
+
+          <div id="empty-result-note" class="empty-state">
+            Chọn một bài toán ở cột bên trái và nhấn <strong>Chạy thử nghiệm</strong> để quan sát vòng lặp Actor → Evaluator → Self-Reflection → Episodic Memory.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: RESULTS & PAPER COMPARISON -->
+    <section id="tab-results" class="tab-panel">
+      <div class="section-header-row">
+        <div>
+          <h2>Kết quả thực nghiệm đã lưu</h2>
+          <p class="muted">Đọc trực tiếp từ thư mục <code>results/runs/*/summary.json</code>. Nhấn vào từng dòng để xem log chi tiết từng mẫu.</p>
+        </div>
+        <button type="button" id="refresh-runs-btn" class="btn-secondary">Làm mới</button>
+      </div>
+
+      <div id="runs-table-wrap" class="table-wrap"></div>
+
+      <div id="run-detail-panel" class="block hidden">
+        <div class="block-header">
+          <span class="block-title" id="detail-run-title">Chi tiết log</span>
+          <div class="filter-bar" id="detail-filters">
+            <button type="button" class="filter-btn active" data-filter="all">Tất cả</button>
+            <button type="button" class="filter-btn" data-filter="passed">Pass</button>
+            <button type="button" class="filter-btn" data-filter="failed">Fail</button>
+            <button type="button" class="filter-btn" data-filter="recovered">Sửa được sau Reflection</button>
+            <button type="button" class="filter-btn" data-filter="fp">False Positive (Test)</button>
+          </div>
+        </div>
+        <div id="detail-records-list" class="records-list"></div>
+      </div>
+
+      <div id="figures-section" class="hidden">
+        <h2>Biểu đồ đã xuất (results/figures/)</h2>
+        <div id="figures-grid" class="figures-grid"></div>
+      </div>
+
+      <hr class="rule-thick" />
+
+      <h2>Số liệu tham chiếu bài báo gốc (Shinn et al., 2023)</h2>
+      <p class="muted">Trích từ Table 1, Table 2, Table 3 và Table 5 của bản công bố gốc (<code>arXiv:2303.11366v4</code>) để đối chiếu trực tiếp.</p>
+
+      <div class="ref-grid">
+        <div>
+          <h3>Table 1 &amp; Table 2 — Programming (GPT-4)</h3>
+          <div class="table-wrap" id="ref-table-prog"></div>
+        </div>
+        <div>
+          <h3>Table 3 — Ablation (HumanEval Rust - 50 hardest)</h3>
+          <div class="table-wrap" id="ref-table-ablation"></div>
+        </div>
+      </div>
+
+      <div class="ref-block">
+        <h3>Table 5 — HotPotQA (100 câu hỏi, đa mô hình)</h3>
+        <div class="table-wrap" id="ref-table-qa"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DATASET BROWSER -->
+    <section id="tab-datasets" class="tab-panel">
+      <div class="section-header-row">
+        <div>
+          <h2>Trình duyệt tập dữ liệu</h2>
+          <p class="muted">Dữ liệu đã chuẩn hóa lưu trong <code>data/processed/</code>.</p>
+        </div>
+        <div class="inline-controls">
+          <select id="browser-ds-select">
+            <option value="humaneval">HumanEval (164)</option>
+            <option value="mbpp">MBPP Test (257)</option>
+            <option value="hotpotqa">HotPotQA (100)</option>
+          </select>
+          <input type="text" id="browser-search" placeholder="Tìm kiếm..." />
+        </div>
+      </div>
+
+      <div class="table-wrap" id="browser-table-wrap"></div>
+
+      <div class="pagination">
+        <button type="button" id="page-prev" class="btn-secondary">Trang trước</button>
+        <span id="page-info" class="mono muted"></span>
+        <button type="button" id="page-next" class="btn-secondary">Trang sau</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
