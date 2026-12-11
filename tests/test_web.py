@@ -138,6 +138,61 @@ class TestWebWorkbench(unittest.TestCase):
         self.assertEqual(rec_cov["total"], 1)
         self.assertEqual(rec_cov["records"][0]["task_id"], "HumanEval/0")
 
+    def test_evidence_memory_and_memory_report_endpoint(self):
+        resp = self.client.post(
+            "/api/run",
+            json={
+                "domain": "programming",
+                "dataset": "humaneval",
+                "task_id": "HumanEval/0",
+                "mode": "reflexion",
+                "memory_type": "evidence",
+                "memory_budget": 128,
+                "max_trials": 3,
+                "memory_capacity": 3,
+                "offline_mock": True,
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.get_json()
+        self.assertEqual(data["memory_type"], "evidence")
+        self.assertTrue(data["gt_passed"])
+        self.assertIn("plus_passed", data)
+
+        report_file = Path(self.tmpdir.name) / "memory_report.json"
+        report_file.write_text(
+            json.dumps(
+                {
+                    "benchmark": "HumanEval+",
+                    "humanevalplus_release": "v0.1.10",
+                    "model": "mock-model",
+                    "shared_memory_budget": 128,
+                    "dev_ids": ["HumanEval/0"],
+                    "test_ids": ["HumanEval/1"],
+                    "dev": {},
+                    "test": {
+                        "fifo": {
+                            "humanevalplus_pass_at_1": 0.5,
+                            "humaneval_pass_at_1": 0.6,
+                            "avg_total_tokens": 900.0,
+                            "avg_estimated_memory_tokens": 50.0,
+                            "avg_trials": 2.0,
+                            "gains_vs_fifo": 0,
+                            "losses_vs_fifo": 0,
+                            "records": [{"task_id": "HumanEval/1"}],
+                        }
+                    },
+                    "test_delta": {"evidence_vs_fifo_pp": 5.0},
+                }
+            ),
+            encoding="utf-8",
+        )
+        app2 = create_app(runs_dir=self.runs_dir, figures_dir=self.figs_dir, memory_report_path=report_file)
+        rep = app2.test_client().get("/api/memory-report").get_json()
+        self.assertTrue(rep["available"])
+        self.assertEqual(rep["report"]["shared_memory_budget"], 128)
+        self.assertNotIn("records", rep["report"]["test"]["fifo"])
+
 
 if __name__ == "__main__":
     unittest.main()

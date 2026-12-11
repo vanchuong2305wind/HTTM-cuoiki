@@ -25,7 +25,7 @@ class CodeActor(BaseActor):
         use_test_generation: bool = True,
         use_self_reflection: bool = True,
         temperature: float = 0.0,
-        max_tokens: int = 1024,
+        max_tokens: Optional[int] = None,
     ):
         self.llm = llm
         self.use_test_generation = use_test_generation
@@ -55,7 +55,12 @@ class CodeActor(BaseActor):
             )
 
         resp = self.llm.chat(messages, temperature=self.temperature, max_tokens=self.max_tokens)
-        code = extract_python_code(resp.content, prompt=prompt, entry_point=entry_point)
+        code = extract_python_code(
+            resp.content,
+            prompt=prompt,
+            entry_point=entry_point,
+            previous_code=prev_trial.output if prev_trial is not None else None,
+        )
         return {"raw_response": resp.content, "code": code}, code, resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
 
 
@@ -140,7 +145,7 @@ class ProgrammingExperimentRunner:
         use_self_reflection: bool = True,
         max_generated_tests: int = 6,
         temperature: float = 0.0,
-        max_tokens: int = 1024,
+        max_tokens: Optional[int] = None,
         test_timeout: float = 3.0,
         memory_type: str = "fifo",
         memory_token_budget: int = 180,
@@ -226,10 +231,15 @@ class ProgrammingExperimentRunner:
         )
         ep = runner.run(task_id=problem["task_id"], task=task)
 
-        # Single final ground-truth check (strictly Pass@1 compliant)
-        gt_passed, gt_error = run_ground_truth(ep.final_output, problem, timeout=5.0)
-        final_eval = ep.trials[-1].eval_result if ep.trials else None
+        last_trial = ep.trials[-1] if ep.trials else None
+        evaluated_trials = (trial for trial in ep.trials if trial.eval_result.details.get("per_test"))
+        # On ties, max keeps the earlier candidate because the repair has shown no improvement.
+        selected_trial = max(evaluated_trials, key=lambda trial: trial.eval_result.score, default=last_trial)
+        final_code = selected_trial.output if selected_trial is not None else ep.final_output
+        final_eval = selected_trial.eval_result if selected_trial is not None else None
         internal_passed = final_eval.passed if final_eval and final_eval.details.get("per_test") else None
+        # Select the submission before running the official benchmarks.
+        gt_passed, gt_error = run_ground_truth(final_code, problem, timeout=5.0)
 
         result = {
             "task_id": problem["task_id"],
@@ -245,7 +255,8 @@ class ProgrammingExperimentRunner:
             "gt_passed": gt_passed,
             "gt_error": gt_error,
             "num_trials": ep.num_trials,
-            "final_code": ep.final_output,
+            "selected_trial": selected_trial.trial if selected_trial is not None else None,
+            "final_code": final_code,
             "total_prompt_tokens": ep.total_prompt_tokens + test_p_tok,
             "total_completion_tokens": ep.total_completion_tokens + test_c_tok,
             "test_gen_latency_ms": test_lat,
@@ -253,6 +264,6 @@ class ProgrammingExperimentRunner:
         }
         if problem.get("benchmark") == "humaneval" and problem["task_id"] in load_plus_tests():
             result["plus_passed"], result["plus_error"] = grade_plus(
-                ep.final_output, problem["task_id"], problem["entry_point"]
+                final_code, problem["task_id"], problem["entry_point"]
             )
         return result

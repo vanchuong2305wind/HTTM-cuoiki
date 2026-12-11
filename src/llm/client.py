@@ -18,10 +18,10 @@ class BaseLLMClient(ABC):
         self,
         messages: List[Dict[str, str]],
         temperature: float = 0.0,
-        max_tokens: int = 1024,
+        max_tokens: Optional[int] = 1024,
         stop: Optional[List[str]] = None,
     ) -> LLMResponse:
-        """Send chat messages and return LLMResponse."""
+        """Send chat messages. Pass None to use the provider's output limit."""
 
 
 class DiskCache:
@@ -78,6 +78,7 @@ class OpenAICompatClient(BaseLLMClient):
         max_retries: int = 5,
         retry_base_delay: float = 2.0,
         extra_headers: Optional[Dict[str, str]] = None,
+        reasoning_effort: Optional[str] = None,
     ):
         self.model = model
         self.base_url = base_url.rstrip("/")
@@ -87,6 +88,7 @@ class OpenAICompatClient(BaseLLMClient):
         self.max_retries = max_retries
         self.retry_base_delay = retry_base_delay
         self.extra_headers = extra_headers or {}
+        self.reasoning_effort = reasoning_effort
         self.cache = DiskCache(cache_path) if cache_path else None
 
         self.total_prompt_tokens = 0
@@ -98,7 +100,7 @@ class OpenAICompatClient(BaseLLMClient):
         self,
         messages: List[Dict[str, str]],
         temperature: float,
-        max_tokens: int,
+        max_tokens: Optional[int],
         stop: Optional[List[str]],
     ) -> str:
         payload = {
@@ -109,6 +111,8 @@ class OpenAICompatClient(BaseLLMClient):
             "max_tokens": max_tokens,
             "stop": stop,
         }
+        if self.reasoning_effort is not None:
+            payload["reasoning_effort"] = self.reasoning_effort
         raw = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
         return hashlib.sha256(raw).hexdigest()
 
@@ -119,7 +123,7 @@ class OpenAICompatClient(BaseLLMClient):
         self,
         messages: List[Dict[str, str]],
         temperature: float = 0.0,
-        max_tokens: int = 1024,
+        max_tokens: Optional[int] = 1024,
         stop: Optional[List[str]] = None,
     ) -> LLMResponse:
         cache_key = self._make_cache_key(messages, temperature, max_tokens, stop)
@@ -146,8 +150,11 @@ class OpenAICompatClient(BaseLLMClient):
             "model": self.model,
             "messages": messages,
             "temperature": temperature,
-            "max_tokens": max_tokens,
         }
+        if max_tokens is not None:
+            payload["max_tokens"] = max_tokens
+        if self.reasoning_effort is not None:
+            payload["reasoning_effort"] = self.reasoning_effort
         if stop:
             payload["stop"] = stop
 

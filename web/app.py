@@ -77,7 +77,11 @@ def _load_model_profiles() -> Dict[str, Dict[str, Any]]:
     return data.get("profiles", {})
 
 
-def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
+def create_app(
+    runs_dir: Path = None,
+    figures_dir: Path = None,
+    memory_report_path: Path = None,
+) -> Flask:
     app = Flask(
         __name__,
         template_folder=str(ROOT_DIR / "web" / "templates"),
@@ -87,6 +91,7 @@ def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
     datasets = _load_jsonl_cached()
     runs_root = runs_dir or (ROOT_DIR / "results" / "runs")
     figs_root = figures_dir or (ROOT_DIR / "results" / "figures")
+    mem_report_file = memory_report_path or (ROOT_DIR / "results" / "memory_experiment" / "memory_report.json")
 
     @app.route("/")
     def index():
@@ -193,6 +198,7 @@ def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
             api_key=api_key or "ollama",
             api_key_env=env_name,
             cache_path=str(ROOT_DIR / "results" / "cache" / "llm_cache.sqlite"),
+            reasoning_effort=spec.get("reasoning_effort") if model_name == spec["model"] else None,
         )
 
     @app.route("/api/run", methods=["POST"])
@@ -386,6 +392,40 @@ def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
     @app.route("/api/figures/<path:filename>")
     def api_figure_file(filename: str):
         return send_from_directory(str(figs_root), filename)
+
+    @app.route("/api/memory-report")
+    def api_memory_report():
+        if not mem_report_file.exists():
+            return jsonify({"available": False, "report": None})
+        try:
+            raw = json.loads(mem_report_file.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            return jsonify({"available": False, "report": None})
+
+        def _strip_records(split_map: Dict[str, Any]) -> Dict[str, Any]:
+            cleaned = {}
+            for name, stats in (split_map or {}).items():
+                cleaned[name] = {k: v for k, v in stats.items() if k != "records"}
+            return cleaned
+
+        summary = {
+            "benchmark": raw.get("benchmark"),
+            "humanevalplus_release": raw.get("humanevalplus_release"),
+            "profile": raw.get("profile"),
+            "model": raw.get("model"),
+            "seed": raw.get("seed"),
+            "max_trials": raw.get("max_trials"),
+            "memory_capacity": raw.get("memory_capacity"),
+            "selected_variant": raw.get("selected_variant"),
+            "shared_memory_budget": raw.get("shared_memory_budget"),
+            "matched_fifo_accuracy_on_dev": raw.get("matched_fifo_accuracy_on_dev"),
+            "dev_count": len(raw.get("dev_ids") or []),
+            "test_count": len(raw.get("test_ids") or []),
+            "dev": _strip_records(raw.get("dev")),
+            "test": _strip_records(raw.get("test")),
+            "test_delta": raw.get("test_delta") or {},
+        }
+        return jsonify({"available": True, "report": summary})
 
     return app
 

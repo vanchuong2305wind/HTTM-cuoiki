@@ -111,6 +111,25 @@ assert add_pos(0, 0) == 0
         self.assertEqual(res["num_trials"], 2)
         self.assertEqual(res["num_generated_tests"], 2)
 
+    def test_reflexion_keeps_earlier_code_after_tie_and_regression(self):
+        llm = MockLLMClient(
+            responses=[
+                "assert add_pos(2, 3) == 5\nassert add_pos(-1, 4) == 4\nassert add_pos(0, 0) == 1",
+                "def add_pos(a, b):\n    return max(a, 0) + max(b, 0)",
+                "Review the failed test.",
+                "def add_pos(a, b):\n    return max(a, 0) + max(b, 0) + int((a, b) == (-2, -3))",
+                "Review the failed test again.",
+                "def add_pos(a, b):\n    return a + b",
+            ]
+        )
+        result = ProgrammingExperimentRunner(llm=llm, max_trials=3).solve(SAMPLE_PROBLEM)
+
+        self.assertEqual([t["eval_result"]["score"] for t in result["trials"]], [2 / 3, 2 / 3, 1 / 3])
+        self.assertEqual(result["selected_trial"], 0)
+        self.assertEqual(result["final_code"], result["trials"][0]["output"])
+        self.assertFalse(result["internal_passed"])
+        self.assertTrue(result["gt_passed"])
+
     def test_ablation_modes_no_test_and_no_reflection(self):
         # no_test: runs all max_trials with reflection even without tests
         llm_no_test = MockLLMClient(

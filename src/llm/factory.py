@@ -36,10 +36,12 @@ def load_llm_from_profile(
             f"Missing API key for profile '{profile}'. Please set environment variable {api_key_env}."
         )
 
+    model = model_override or spec["model"]
     return OpenAICompatClient(
-        model=model_override or spec["model"],
+        model=model,
         base_url=base_url,
         api_key=api_key or "ollama",
         api_key_env=api_key_env,
         cache_path=cache_path,
+        reasoning_effort=spec.get("reasoning_effort") if model == spec["model"] else None,
     )

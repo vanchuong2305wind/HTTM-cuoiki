@@ -1,0 +1,17 @@
+{
+  "profile": "groq_gpt_oss20b",
+  "model": "openai/gpt-oss-20b",
+  "reasoning_effort": "low",
+  "dataset": "data/processed/humaneval.jsonl",
+  "dataset_sha256": "c42d3f7f3a0ea77bb0de5eb8c4c68be9fa95bcba74d6c5e2bec6a2f912cab933",
+  "n": 164,
+  "temperature": 0.0,
+  "max_code_tokens": null,
+  "max_tests": 6,
+  "max_test_generation_tokens": 512,
+  "max_reflection_tokens": 384,
+  "reflexion_max_trials": 3,
+  "memory": "fifo",
+  "memory_capacity": 1,
+  "selection": "highest internal test score, earliest on ties"
+}

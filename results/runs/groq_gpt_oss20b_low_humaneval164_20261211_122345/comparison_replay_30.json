@@ -1,0 +1,635 @@
+{
+  "source_run": "results/runs/groq_humaneval30_seed42_8ef22b74_retry",
+  "n": 30,
+  "total_available": 164,
+  "kind": "historical_candidate_replay",
+  "base_source": "matching baseline log",
+  "scores": {
+    "base": {
+      "humaneval_correct": 24,
+      "humanevalplus_correct": 23
+    },
+    "reflexion_last": {
+      "humaneval_correct": 23,
+      "humanevalplus_correct": 23
+    },
+    "reflexion_selected": {
+      "humaneval_correct": 28,
+      "humanevalplus_correct": 26
+    }
+  },
+  "avg_base_tokens": 850.3666666666667,
+  "avg_reflexion_tokens": 3449.766666666667,
+  "selected_code_differs_count": 9,
+  "last_to_selected": {
+    "humaneval": {
+      "gains": [
+        "HumanEval/123",
+        "HumanEval/104",
+        "HumanEval/143",
+        "HumanEval/91",
+        "HumanEval/3"
+      ],
+      "losses": []
+    },
+    "humanevalplus": {
+      "gains": [
+        "HumanEval/123",
+        "HumanEval/104",
+        "HumanEval/143"
+      ],
+      "losses": []
+    }
+  },
+  "base_to_selected": {
+    "humaneval": {
+      "gains": [
+        "HumanEval/154",
+        "HumanEval/77",
+        "HumanEval/151",
+        "HumanEval/54"
+      ],
+      "losses": []
+    },
+    "humanevalplus": {
+      "gains": [
+        "HumanEval/77",
+        "HumanEval/151",
+        "HumanEval/54"
+      ],
+      "losses": []
+    }
+  },
+  "paired_records": [
+    {
+      "task_id": "HumanEval/99",
+      "base": [
+        false,
+        false
+      ],
+      "reflexion_last": [
+        false,
+        false
+      ],
+      "reflexion_selected": [
+        false,
+        false
+      ],
+      "base_tokens": 947,
+      "reflexion_tokens": 5226,
+      "selected_trial": 2,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/123",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        false,
+        false
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 1174,
+      "reflexion_tokens": 8309,
+      "selected_trial": 0,
+      "selected_code_differs": true
+    },
+    {
+      "task_id": "HumanEval/103",
+      "base": [
+        false,
+        false
+      ],
+      "reflexion_last": [
+        false,
+        false
+      ],
+      "reflexion_selected": [
+        false,
+        false
+      ],
+      "base_tokens": 1079,
+      "reflexion_tokens": 1593,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/161",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 610,
+      "reflexion_tokens": 1014,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/154",
+      "base": [
+        false,
+        false
+      ],
+      "reflexion_last": [
+        true,
+        false
+      ],
+      "reflexion_selected": [
+        true,
+        false
+      ],
+      "base_tokens": 1261,
+      "reflexion_tokens": 3523,
+      "selected_trial": 1,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/15",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 527,
+      "reflexion_tokens": 902,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/13",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 525,
+      "reflexion_tokens": 902,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/121",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 662,
+      "reflexion_tokens": 5773,
+      "selected_trial": 0,
+      "selected_code_differs": true
+    },
+    {
+      "task_id": "HumanEval/77",
+      "base": [
+        false,
+        false
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 822,
+      "reflexion_tokens": 5566,
+      "selected_trial": 2,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/118",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 995,
+      "reflexion_tokens": 1493,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/88",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 873,
+      "reflexion_tokens": 1476,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/49",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 837,
+      "reflexion_tokens": 1368,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/105",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 1253,
+      "reflexion_tokens": 1872,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/104",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        false,
+        false
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 768,
+      "reflexion_tokens": 6925,
+      "selected_trial": 0,
+      "selected_code_differs": true
+    },
+    {
+      "task_id": "HumanEval/119",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 698,
+      "reflexion_tokens": 1220,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/148",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 1284,
+      "reflexion_tokens": 1835,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/151",
+      "base": [
+        false,
+        false
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 1271,
+      "reflexion_tokens": 6134,
+      "selected_trial": 2,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/68",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 1018,
+      "reflexion_tokens": 1664,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/97",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 564,
+      "reflexion_tokens": 964,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/80",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 463,
+      "reflexion_tokens": 4929,
+      "selected_trial": 0,
+      "selected_code_differs": true
+    },
+    {
+      "task_id": "HumanEval/143",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        false,
+        false
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 716,
+      "reflexion_tokens": 7445,
+      "selected_trial": 0,
+      "selected_code_differs": true
+    },
+    {
+      "task_id": "HumanEval/91",
+      "base": [
+        true,
+        false
+      ],
+      "reflexion_last": [
+        false,
+        false
+      ],
+      "reflexion_selected": [
+        true,
+        false
+      ],
+      "base_tokens": 893,
+      "reflexion_tokens": 6601,
+      "selected_trial": 0,
+      "selected_code_differs": true
+    },
+    {
+      "task_id": "HumanEval/48",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 458,
+      "reflexion_tokens": 824,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/149",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 626,
+      "reflexion_tokens": 1227,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/54",
+      "base": [
+        false,
+        false
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 1272,
+      "reflexion_tokens": 3710,
+      "selected_trial": 1,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/162",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 414,
+      "reflexion_tokens": 5824,
+      "selected_trial": 0,
+      "selected_code_differs": true
+    },
+    {
+      "task_id": "HumanEval/1",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 1149,
+      "reflexion_tokens": 6968,
+      "selected_trial": 0,
+      "selected_code_differs": true
+    },
+    {
+      "task_id": "HumanEval/134",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 949,
+      "reflexion_tokens": 1395,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/89",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        true,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 878,
+      "reflexion_tokens": 1615,
+      "selected_trial": 0,
+      "selected_code_differs": false
+    },
+    {
+      "task_id": "HumanEval/3",
+      "base": [
+        true,
+        true
+      ],
+      "reflexion_last": [
+        false,
+        true
+      ],
+      "reflexion_selected": [
+        true,
+        true
+      ],
+      "base_tokens": 525,
+      "reflexion_tokens": 5196,
+      "selected_trial": 0,
+      "selected_code_differs": true
+    }
+  ]
+}

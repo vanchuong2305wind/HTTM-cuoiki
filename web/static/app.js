@@ -43,7 +43,7 @@ async function copyText(text, btnEl) {
       label.textContent = prev;
     }, 1200);
   } catch {
-    // Clipboard unavailable in insecure context
+    // Clipboard unavailable
   }
 }
 
@@ -56,6 +56,7 @@ document.querySelectorAll(".nav-tab").forEach((btn) => {
     const target = btn.dataset.tab;
     document.getElementById(`tab-${target}`).classList.add("active");
     if (target === "results") {
+      loadMemoryReport();
       loadSavedRuns();
       loadFigures();
     } else if (target === "datasets") {
@@ -102,18 +103,29 @@ document.querySelectorAll("#domain-switch .seg-btn").forEach((btn) => {
   });
 });
 
+function setMemoryType(memType) {
+  state.memoryType = memType;
+  document.getElementById("memory-type").value = memType;
+  document.querySelectorAll("#memory-type-grid .choice-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mem === memType);
+  });
+  syncModeControls();
+}
+
 function setDomain(domain) {
   state.domain = domain;
-  const evidenceButton = document.querySelector('[data-mem="evidence"]');
-  evidenceButton.classList.toggle("hidden", domain !== "programming");
+  const evidenceBtn = document.querySelector('[data-mem="evidence"]');
+  evidenceBtn.classList.toggle("hidden", domain !== "programming");
   if (domain !== "programming" && state.memoryType === "evidence") {
-    document.querySelector('[data-mem="fifo"]').click();
+    setMemoryType("fifo");
   }
   document.querySelectorAll("#domain-switch .seg-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.domain === domain);
   });
-  document.getElementById("memory-cap").value = domain === "programming" ? "1" : "3";
-  document.getElementById("max-trials").value = domain === "programming" ? "3" : "4";
+  document.getElementById("memory-cap").value = "3";
+  document.getElementById("max-trials").value = "4";
+  document.getElementById("compare-btn-label").textContent =
+    domain === "programming" ? "So sánh 3 bộ nhớ" : "So sánh 2 bộ nhớ";
   syncModeControls();
 }
 
@@ -144,16 +156,9 @@ document.querySelectorAll("#prog-mode-grid .choice-btn").forEach((btn) => {
   });
 });
 
-/* Memory Type Choice Cards */
+/* Memory Type Selector */
 document.querySelectorAll("#memory-type-grid .choice-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    state.memoryType = btn.dataset.mem;
-    document.getElementById("memory-type").value = state.memoryType;
-    document.querySelectorAll("#memory-type-grid .choice-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.mem === state.memoryType);
-    });
-    syncModeControls();
-  });
+  btn.addEventListener("click", () => setMemoryType(btn.dataset.mem));
 });
 
 function syncModeControls() {
@@ -297,7 +302,7 @@ function renderTaskPreview(item) {
 
   if (state.domain === "programming") {
     titleEl.textContent = `${item.task_id} — ${item.entry_point}()`;
-    metaEl.textContent = item.benchmark || "programming";
+    metaEl.textContent = item.benchmark === "humaneval" ? "HumanEval / HumanEval+" : item.benchmark || "programming";
     bodyEl.textContent = item.prompt || "";
   } else {
     titleEl.textContent = `${item.task_id} (${item.type || "multi-hop"})`;
@@ -336,9 +341,9 @@ function buildRunPayload(memoryTypeOverride = null) {
     max_trials: Number(document.getElementById("max-trials").value),
     memory_capacity: Number(document.getElementById("memory-cap").value),
     memory_type: memType,
-    memory_budget: Number(document.getElementById("memory-budget").value || 160),
+    memory_budget: Number(document.getElementById("memory-budget").value || 128),
     score_threshold: document.getElementById("score-threshold").value,
-    stop_on_stagnation: memType === "smart" && document.getElementById("stop-on-stagnation").checked,
+    stop_on_stagnation: memType !== "fifo" && document.getElementById("stop-on-stagnation").checked,
     temperature: Number(document.getElementById("temperature").value || 0),
   };
 
@@ -389,49 +394,59 @@ document.getElementById("run-btn").addEventListener("click", async () => {
   }
 });
 
-/* Side-by-Side Compare FIFO vs Smart Button */
+/* 3-way (Programming) or 2-way (Reasoning) Comparison */
 document.getElementById("compare-btn").addEventListener("click", async () => {
   const btn = document.getElementById("compare-btn");
+  const labelEl = document.getElementById("compare-btn-label");
+  const prevLabel = labelEl.textContent;
   const errBox = document.getElementById("run-error");
   errBox.classList.add("hidden");
   btn.disabled = true;
-  btn.querySelector("span").textContent = "Đang so sánh...";
+  labelEl.textContent = "Đang đối chiếu...";
 
   try {
-    const [fifoRes, smartRes] = await Promise.all([
-      fetchJSON("/api/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildRunPayload("fifo")),
-      }),
-      fetchJSON("/api/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildRunPayload("smart")),
-      }),
-    ]);
-    renderComparePanel(fifoRes, smartRes);
-    renderRunResult(smartRes);
+    const variants =
+      state.domain === "programming"
+        ? [
+            { key: "fifo", label: "FIFO Gốc" },
+            { key: "smart", label: "Smart Memory" },
+            { key: "evidence", label: "Evidence Memory" },
+          ]
+        : [
+            { key: "fifo", label: "FIFO Gốc" },
+            { key: "smart", label: "Smart Memory" },
+          ];
+
+    const responses = await Promise.all(
+      variants.map((v) =>
+        fetchJSON("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(buildRunPayload(v.key)),
+        })
+      )
+    );
+    renderComparePanel(variants.map((v, i) => ({ label: v.label, res: responses[i] })));
+    renderRunResult(responses[responses.length - 1]);
   } catch (err) {
     errBox.textContent = err.message;
     errBox.classList.remove("hidden");
   } finally {
     btn.disabled = false;
-    btn.querySelector("span").textContent = "So sánh FIFO vs Smart";
+    labelEl.textContent = prevLabel;
   }
 });
 
-function renderComparePanel(fifoRes, smartRes) {
+function renderComparePanel(columns) {
   document.getElementById("empty-result-note").classList.add("hidden");
   const area = document.getElementById("compare-area");
   area.classList.remove("hidden");
+  document.getElementById("compare-title").textContent =
+    columns.length === 3
+      ? "Đối chiếu trực tiếp: FIFO · Smart Memory · Evidence Memory"
+      : "Đối chiếu trực tiếp: FIFO · Smart Memory";
 
-  const cols = [
-    { label: "FIFO (Shinn et al., 2023)", res: fifoRes },
-    { label: "Smart Memory (Cấu trúc + Ngân sách)", res: smartRes },
-  ];
-
-  document.getElementById("compare-body").innerHTML = cols
+  document.getElementById("compare-body").innerHTML = columns
     .map(({ label, res }) => {
       const isProg = res.domain === "programming";
       const ok = isProg ? res.gt_passed : res.passed;
@@ -440,15 +455,21 @@ function renderComparePanel(fifoRes, smartRes) {
         : `<span class="badge badge-outline">FAIL</span>`;
       const totalTok = (res.total_prompt_tokens || 0) + (res.total_completion_tokens || 0);
       const memStats = res.memory_stats || {};
+      const memTotal = res.estimated_memory_tokens_total ?? memStats.memory_tokens_used ?? 0;
+      const plusRow =
+        typeof res.plus_passed === "boolean"
+          ? `<div class="compare-kv"><span class="muted">HumanEval+</span><span class="mono"><strong>${res.plus_passed ? "PASS" : "FAIL"}</strong></span></div>`
+          : "";
       const lastRef = (res.trials || []).find((t) => t.reflection)?.reflection || "Không cần phản chiếu";
       return `
         <div class="compare-col">
           <div class="compare-col-title"><span>${esc(label)}</span>${badge}</div>
-          <div class="compare-kv"><span class="muted">Số lượt thử</span><span class="mono">${res.num_trials} (${esc(res.stop_reason || "done")})</span></div>
+          ${plusRow}
+          <div class="compare-kv"><span class="muted">Lượt thử</span><span class="mono">${res.num_trials} (${esc(res.stop_reason || "done")})</span></div>
           <div class="compare-kv"><span class="muted">Tổng Token</span><span class="mono">${totalTok}</span></div>
-          <div class="compare-kv"><span class="muted">Token bộ nhớ (mem)</span><span class="mono">${memStats.memory_tokens_used || 0} tokens</span></div>
-          <div class="compare-kv"><span class="muted">Lọc trùng (dedup)</span><span class="mono">${memStats.dedup_skipped || 0}</span></div>
-          <div style="margin-top:8px;font-size:12px" class="muted">${esc(lastRef.slice(0, 160))}${lastRef.length > 160 ? "..." : ""}</div>
+          <div class="compare-kv"><span class="muted">Token bộ nhớ (ước tính)</span><span class="mono">${memTotal} tok</span></div>
+          <div class="compare-kv"><span class="muted">Lọc trùng</span><span class="mono">${memStats.dedup_skipped || 0}</span></div>
+          <div style="margin-top:8px;font-size:11.5px;line-height:1.45" class="muted">${esc(lastRef.slice(0, 140))}${lastRef.length > 140 ? "..." : ""}</div>
         </div>`;
     })
     .join("");
@@ -466,10 +487,18 @@ function renderRunResult(res) {
     : `<span class="badge badge-outline">FAIL</span>`;
   const mockTag = res.offline_mock ? `<span class="badge badge-soft">OFFLINE</span>` : "";
   const memStats = res.memory_stats || {};
+  const memTokens = res.estimated_memory_tokens_total ?? memStats.memory_tokens_used ?? 0;
   const memTag =
-    res.memory_type === "smart" || res.memory_type === "evidence"
-      ? `<span class="badge badge-outline">${res.memory_type === "evidence" ? "EVIDENCE" : "SMART"} ${memStats.memory_tokens_used || 0}t</span>`
+    res.memory_type === "evidence"
+      ? `<span class="badge badge-outline">EVIDENCE ${memTokens}t</span>`
+      : res.memory_type === "smart"
+      ? `<span class="badge badge-outline">SMART ${memTokens}t</span>`
       : `<span class="badge badge-soft">FIFO</span>`;
+
+  const plusLine =
+    typeof res.plus_passed === "boolean"
+      ? `<div class="metric-extra">HumanEval+ v0.1.10: <strong>${res.plus_passed ? "PASS" : "FAIL"}</strong></div>`
+      : "";
 
   const metric3Label = isProg ? "Phân loại Test (Table 2)" : "Best Token F1";
   const metric3Val = isProg ? esc(res.cm_label || "N/A") : Number(res.best_f1 || 0).toFixed(3);
@@ -478,7 +507,7 @@ function renderRunResult(res) {
     <div class="metric-cell">
       <div class="metric-label">Ground-Truth</div>
       <div class="metric-value">${badgeHtml}${memTag}${mockTag}</div>
-      ${typeof res.plus_passed === "boolean" ? `<div>HumanEval+ ${res.plus_passed ? "PASS" : "FAIL"}</div>` : ""}
+      ${plusLine}
     </div>
     <div class="metric-cell">
       <div class="metric-label">Số lượt thử</div>
@@ -542,17 +571,30 @@ function renderRunResult(res) {
            <pre class="code-view">${esc(ev.feedback)}</pre>`
         : "";
 
+      const observations = (ev.details && ev.details.memory_evidence) || [];
+      const evidenceHtml = observations.length
+        ? `<div class="sub-head"><span class="sub-label">Kiểm chứng bằng chứng bộ nhớ (Evidence Audit)</span></div>` +
+          observations
+            .map((item) => {
+              const supBadge = item.supported
+                ? `<span class="badge badge-solid">CÓ BẰNG CHỨNG</span>`
+                : `<span class="badge badge-outline">CHƯA XÁC NHẬN</span>`;
+              return `
+                <div class="evidence-item">
+                  <div>${esc(item.rule)}</div>
+                  <div class="evidence-meta">
+                    <span><code>${esc(item.target_test)}</code> &middot; ${item.before ? "PASS" : "FAIL"} &rarr; ${item.after ? "PASS" : "FAIL"} &middot; Regression: ${(item.regressions || []).length}</span>
+                    ${supBadge}
+                  </div>
+                </div>`;
+            })
+            .join("")
+        : "";
+
       const refHtml = tr.reflection
         ? `<div class="sub-head"><span class="sub-label">Self-Reflection (sr_${tr.trial})</span></div>
            <div class="reflection-box">${esc(tr.reflection)}</div>`
         : "";
-      const observations = ev.details?.memory_evidence || [];
-      const evidenceHtml = observations.map((item) =>
-        `<div class="reflection-box">${esc(item.rule)}<br><code>${esc(item.target_test)}</code>
-         · ${item.before ? "PASS" : "FAIL"} → ${item.after ? "PASS" : "FAIL"}
-         · ${item.supported ? "Có bằng chứng" : "Chưa có bằng chứng"}
-         · ${item.regressions.length} test từng đạt bị lỗi</div>`
-      ).join("");
 
       return `
         <details class="trial-card" open>
@@ -583,7 +625,80 @@ function renderRunResult(res) {
   });
 }
 
-/* TAB 2: Results & Paper Reference */
+/* TAB 2: HumanEval+ Memory Experiment Report */
+async function loadMemoryReport() {
+  const sec = document.getElementById("memory-report-section");
+  const wrap = document.getElementById("memory-report-wrap");
+  try {
+    const data = await fetchJSON("/api/memory-report");
+    if (!data.available || !data.report) {
+      sec.classList.add("hidden");
+      return;
+    }
+    const rep = data.report;
+    sec.classList.remove("hidden");
+    document.getElementById("memory-report-meta").textContent =
+      `${rep.benchmark} (${rep.humanevalplus_release}) · Model: ${rep.model} · Dev=${rep.dev_count} / Held-out=${rep.test_count} · Shared Budget=${rep.shared_memory_budget} tokens`;
+
+    const rows = Object.entries(rep.test || {})
+      .map(
+        ([name, s]) => `
+        <tr>
+          <td class="mono"><strong>${esc(name)}</strong></td>
+          <td class="num"><strong>${(s.humanevalplus_pass_at_1 * 100).toFixed(2)}%</strong></td>
+          <td class="num">${(s.humaneval_pass_at_1 * 100).toFixed(2)}%</td>
+          <td class="num">${Number(s.avg_total_tokens).toFixed(1)}</td>
+          <td class="num">${Number(s.avg_estimated_memory_tokens).toFixed(1)}</td>
+          <td class="num">${Number(s.avg_trials).toFixed(2)}</td>
+          <td class="num">+${s.gains_vs_fifo} / -${s.losses_vs_fifo}</td>
+        </tr>`
+      )
+      .join("");
+
+    const d = rep.test_delta || {};
+    const fmtSigned = (v, suffix = "") => `${v >= 0 ? "+" : ""}${Number(v || 0).toFixed(2)}${suffix}`;
+
+    wrap.innerHTML = `
+      <div class="table-wrap">
+        <table class="booktabs">
+          <thead>
+            <tr>
+              <th>Biến thể (Held-out)</th>
+              <th class="num">HumanEval+</th>
+              <th class="num">HumanEval</th>
+              <th class="num">Tổng Token/bài</th>
+              <th class="num">Mem Token/bài</th>
+              <th class="num">Lượt TB</th>
+              <th class="num">vs FIFO (+ / -)</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <div class="delta-strip">
+        <div class="delta-cell">
+          <div class="metric-label">Evidence vs FIFO (HE+)</div>
+          <div class="metric-value">${fmtSigned(d.evidence_vs_fifo_pp, " pp")}</div>
+        </div>
+        <div class="delta-cell">
+          <div class="metric-label">Evidence vs Smart (HE+)</div>
+          <div class="metric-value">${fmtSigned(d.evidence_vs_smart_pp, " pp")}</div>
+        </div>
+        <div class="delta-cell">
+          <div class="metric-label">Chênh lệch Token vs FIFO</div>
+          <div class="metric-value">${fmtSigned(d.evidence_vs_fifo_tokens, " tok")}</div>
+        </div>
+        <div class="delta-cell">
+          <div class="metric-label">Gains / Losses vs Smart</div>
+          <div class="metric-value">+${d.gains_vs_smart || 0} / -${d.losses_vs_smart || 0}</div>
+        </div>
+      </div>`;
+  } catch {
+    sec.classList.add("hidden");
+  }
+}
+
+/* TAB 2: Paper Reference Tables */
 function renderPaperReferenceTables() {
   const ref = state.paperRef;
   if (!ref) return;
@@ -668,6 +783,7 @@ function renderPaperReferenceTables() {
 }
 
 document.getElementById("refresh-runs-btn").addEventListener("click", () => {
+  loadMemoryReport();
   loadSavedRuns();
   loadFigures();
 });
@@ -678,7 +794,7 @@ async function loadSavedRuns() {
   const runs = data.runs || [];
 
   if (!runs.length) {
-    wrap.innerHTML = `<div class="empty-state" style="border:none"><div class="empty-title">Chưa có kết quả thực nghiệm nào</div><p>Chạy <code>scripts/run_programming.py</code> hoặc <code>scripts/run_reasoning.py</code> để ghi nhận bảng số liệu vào <code>results/runs/</code>.</p></div>`;
+    wrap.innerHTML = `<div class="empty-state" style="border:none"><div class="empty-title">Chưa có kết quả thực nghiệm nào</div><p>Chạy <code>scripts/run_programming.py</code>, <code>scripts/run_memory_experiment.py</code> hoặc <code>scripts/run_reasoning.py</code> để ghi nhận bảng số liệu.</p></div>`;
     return;
   }
 
@@ -686,7 +802,8 @@ async function loadSavedRuns() {
     .map((r) => {
       const isProg = r.task_type === "programming";
       const metric = isProg
-        ? `Pass@1: ${(r.pass_at_1 * 100).toFixed(1)}%`
+        ? `Pass@1: ${(r.pass_at_1 * 100).toFixed(1)}%` +
+          (typeof r.plus_pass_at_1 === "number" ? ` · HE+: ${(r.plus_pass_at_1 * 100).toFixed(1)}%` : "")
         : `EM: ${(r.exact_match * 100).toFixed(1)}%`;
       const mem = r.memory_type || "fifo";
       const eff = r.acc_per_1k_tokens != null ? `${r.acc_per_1k_tokens}` : "—";
@@ -767,6 +884,10 @@ async function loadRunRecords() {
       const badge = passed
         ? `<span class="badge badge-solid">PASS</span>`
         : `<span class="badge badge-outline">FAIL</span>`;
+      const plusTag =
+        typeof rec.plus_passed === "boolean"
+          ? `<span class="badge ${rec.plus_passed ? "badge-solid" : "badge-outline"}">HE+ ${rec.plus_passed ? "PASS" : "FAIL"}</span>`
+          : "";
       const subtitle = isProg ? rec.entry_point : (rec.question || "").slice(0, 90);
       const reflections = (rec.trials || [])
         .filter((t) => t.reflection)
@@ -777,7 +898,7 @@ async function loadRunRecords() {
         <details class="record-item">
           <summary>
             <span><strong class="mono">${esc(rec.task_id)}</strong> — ${esc(subtitle)}</span>
-            <span class="mono">trials=${rec.num_trials} ${badge}</span>
+            <span class="mono">trials=${rec.num_trials} ${badge} ${plusTag}</span>
           </summary>
           <div style="margin-top:10px">
             ${reflections || `<div class="muted" style="font-size:12px;margin-bottom:6px">Không có self-reflection trong phiên này.</div>`}

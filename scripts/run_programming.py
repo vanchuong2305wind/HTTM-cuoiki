@@ -129,6 +129,7 @@ def main() -> None:
         "stagnation_stops": stagnated,
         "profile": args.profile,
         "model": llm.model,
+        "reasoning_effort": llm.reasoning_effort,
         "max_trials": preset["max_trials"],
         "max_tests": args.max_tests,
         "memory_capacity": args.memory_capacity,

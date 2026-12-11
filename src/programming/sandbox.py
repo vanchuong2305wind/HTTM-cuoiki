@@ -4,7 +4,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 
 _FORBIDDEN_MODULES = {
@@ -52,10 +52,14 @@ def _strip_code_fences(raw_text: str) -> str:
     return raw_text.strip()
 
 
-def extract_python_code(raw_text: str, prompt: str, entry_point: str) -> str:
+def extract_python_code(
+    raw_text: str, prompt: str, entry_point: str, *, previous_code: Optional[str] = None
+) -> str:
     """Assemble executable Python code from either a full function or a body-only completion."""
     cleaned = _strip_code_fences(raw_text)
-    if not cleaned:
+    if not cleaned.strip():
+        if previous_code is not None:
+            return previous_code
         return prompt + "    pass\n"
 
     # Case 1: Model returned a full function definition matching entry_point

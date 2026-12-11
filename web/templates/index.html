@@ -4,31 +4,43 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Reflexion Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans:wght@400;500;600;700&family=Noto+Serif:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
+  <!-- Subtle vertical marginalia spine -->
+  <aside class="vertical-spine" aria-hidden="true">
+    <span>REFLEXION &middot; VERBAL REINFORCEMENT LEARNING</span>
+    <span class="spine-rule"></span>
+    <span>SHINN ET AL. &middot; NEURIPS 2023</span>
+  </aside>
+
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">R</span>
+        <div class="seal-stamp" aria-hidden="true"><span>R</span></div>
         <div class="brand-text">
-          <span class="brand-title">Reflexion Workbench</span>
-          <span class="brand-sub">Verbal Reinforcement Learning &middot; Shinn et al. (NeurIPS 2023)</span>
+          <div class="brand-line">
+            <span class="brand-title">Reflexion Workbench</span>
+          </div>
+          <span class="brand-sub">Verbal Reinforcement Learning &middot; Shinn et al. (NeurIPS 2023) &middot; HumanEval+ v0.1.10</span>
         </div>
       </div>
 
       <nav class="nav-tabs" aria-label="Điều hướng chính">
         <button type="button" class="nav-tab active" data-tab="runner">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-          <span>Thử nghiệm</span>
+          <span class="tab-num">01</span>
+          <span class="tab-text">Thử nghiệm</span>
         </button>
         <button type="button" class="nav-tab" data-tab="results">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-          <span>Kết quả &amp; Đối chiếu</span>
+          <span class="tab-num">02</span>
+          <span class="tab-text">Kết quả &amp; Đối chiếu</span>
         </button>
         <button type="button" class="nav-tab" data-tab="datasets">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
-          <span>Dữ liệu</span>
+          <span class="tab-num">03</span>
+          <span class="tab-text">Dữ liệu</span>
         </button>
       </nav>
     </div>
@@ -38,37 +50,38 @@
     <!-- TAB 1: INTERACTIVE RUNNER -->
     <section id="tab-runner" class="tab-panel active">
       <div class="workbench">
-        <!-- LEFT SIDEBAR -->
+        <!-- LEFT SHÔJI CONTROL COLUMN -->
         <aside class="sidebar">
-          <div class="card">
-            <div class="card-head">
-              <span class="card-title">1. Chọn bài toán</span>
+          <div class="frame">
+            <div class="frame-head">
+              <div class="frame-heading">
+                <span class="sec-index">01</span>
+                <span class="frame-title">Bài toán</span>
+              </div>
               <div class="mini-actions">
                 <button type="button" id="btn-prev-task" class="icon-btn" title="Bài trước" aria-label="Bài trước">
-                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="15 18 9 12 15 6"/></svg>
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="15 18 9 12 15 6"/></svg>
                 </button>
                 <button type="button" id="btn-next-task" class="icon-btn" title="Bài kế tiếp" aria-label="Bài kế tiếp">
-                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="9 18 15 12 9 6"/></svg>
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
                 <button type="button" id="btn-random-task" class="icon-btn" title="Chọn ngẫu nhiên" aria-label="Chọn ngẫu nhiên">
-                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
                 </button>
               </div>
             </div>
 
             <div class="segmented" id="domain-switch">
               <button type="button" class="seg-btn active" data-domain="programming">
-                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
                 <span>Lập trình</span>
               </button>
               <button type="button" class="seg-btn" data-domain="reasoning">
-                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                 <span>Suy luận QA</span>
               </button>
             </div>
 
             <div id="prog-dataset-box" class="pill-group" role="group" aria-label="Tập dữ liệu lập trình">
-              <button type="button" class="pill-btn active" data-ds="humaneval">HumanEval <span class="count">164</span></button>
+              <button type="button" class="pill-btn active" data-ds="humaneval">HumanEval+ <span class="count">164</span></button>
               <button type="button" class="pill-btn" data-ds="mbpp">MBPP Test <span class="count">257</span></button>
             </div>
             <input type="hidden" id="prog-dataset" value="humaneval" />
@@ -83,7 +96,7 @@
 
             <div id="preset-task-box">
               <div class="search-input-wrap">
-                <svg class="ic search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <svg class="ic search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="text" id="task-filter" placeholder="Tìm ID, tên hàm, câu hỏi..." />
                 <button type="button" id="btn-clear-filter" class="clear-btn hidden" title="Xóa bộ lọc" aria-label="Xóa bộ lọc">&times;</button>
               </div>
@@ -122,12 +135,15 @@
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-head">
-              <span class="card-title">2. Chiến lược &amp; Bộ nhớ</span>
+          <div class="frame">
+            <div class="frame-head">
+              <div class="frame-heading">
+                <span class="sec-index">02</span>
+                <span class="frame-title">Chiến lược &amp; Bộ nhớ</span>
+              </div>
             </div>
 
-            <!-- Programming 2x2 Ablation Button Grid -->
+            <!-- Programming 2x2 Ablation Grid -->
             <div id="prog-strategy-box" class="field">
               <label>Chế độ Ablation (Table 3)</label>
               <div class="choice-grid" id="prog-mode-grid">
@@ -166,21 +182,30 @@
               </select>
             </div>
 
-            <!-- Memory Mechanism Choice Cards -->
+            <!-- 3 Memory Mechanisms (FIFO, Smart, Evidence) -->
             <div class="field">
               <label>Cơ chế bộ nhớ dài hạn (mem)</label>
-              <div class="choice-grid" id="memory-type-grid">
+              <div class="mem-stack" id="memory-type-grid">
                 <button type="button" class="choice-btn active" data-mem="fifo">
-                  <span class="choice-name">FIFO Gốc</span>
-                  <span class="choice-desc">Cửa sổ trượt Ω</span>
+                  <div class="choice-top">
+                    <span class="choice-name">FIFO Gốc</span>
+                    <span class="choice-tag">PAPER</span>
+                  </div>
+                  <span class="choice-desc">Cửa sổ trượt Ω theo Shinn et al. (2023)</span>
                 </button>
                 <button type="button" class="choice-btn" data-mem="smart">
-                  <span class="choice-name">Smart Memory</span>
-                  <span class="choice-desc">Cấu trúc + Ngân sách</span>
+                  <div class="choice-top">
+                    <span class="choice-name">Smart Memory</span>
+                    <span class="choice-tag">BUDGET</span>
+                  </div>
+                  <span class="choice-desc">Cấu trúc hóa + Lọc trùng + Ngân sách token</span>
                 </button>
                 <button type="button" class="choice-btn" data-mem="evidence">
-                  <span class="choice-name">Smart Memory có bằng chứng</span>
-                  <span class="choice-desc">Ưu tiên theo kết quả test trước và sau sửa</span>
+                  <div class="choice-top">
+                    <span class="choice-name">Smart Memory có bằng chứng</span>
+                    <span class="choice-tag">EVIDENCE</span>
+                  </div>
+                  <span class="choice-desc">Ưu tiên luật theo kết quả test trước &amp; sau sửa</span>
                 </button>
               </div>
               <input type="hidden" id="memory-type" value="fifo" />
@@ -189,11 +214,11 @@
             <div class="grid-2">
               <div class="field">
                 <label for="max-trials">Max trials (T)</label>
-                <input type="number" id="max-trials" min="1" max="10" value="3" />
+                <input type="number" id="max-trials" min="1" max="10" value="4" />
               </div>
               <div class="field">
                 <label for="memory-cap">Bộ nhớ (Ω)</label>
-                <input type="number" id="memory-cap" min="0" max="5" value="1" />
+                <input type="number" id="memory-cap" min="0" max="5" value="3" />
               </div>
             </div>
 
@@ -201,10 +226,10 @@
               <div class="grid-2">
                 <div class="field">
                   <label for="memory-budget">Ngân sách bộ nhớ (token ước tính)</label>
-                  <input type="number" id="memory-budget" min="40" max="600" step="20" value="160" />
+                  <input type="number" id="memory-budget" min="32" max="600" step="16" value="128" />
                 </div>
                 <div class="field">
-                  <label for="score-threshold">Ngưỡng dừng theo test nội bộ (τ)</label>
+                  <label for="score-threshold">Ngưỡng dừng test nội bộ (τ)</label>
                   <input type="number" id="score-threshold" min="0.1" max="1.0" step="0.1" placeholder="1.0" />
                 </div>
               </div>
@@ -219,7 +244,7 @@
 
             <details class="advanced-box">
               <summary>
-                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
                 <span>Cấu hình LLM &amp; Tham số nâng cao</span>
               </summary>
               <div class="advanced-inner">
@@ -257,7 +282,7 @@
                     <div id="profile-hint" class="hint"></div>
                   </div>
                   <div class="field">
-                    <label for="api-key">API Key (tạm cho phiên này)</label>
+                    <label for="api-key">API Key (chỉ dùng trong phiên này)</label>
                     <input type="password" id="api-key" placeholder="Dùng biến môi trường nếu để trống" autocomplete="off" />
                   </div>
                 </div>
@@ -270,12 +295,12 @@
                 <span>Chạy thử nghiệm</span>
               </button>
               <div class="action-row">
-                <button type="button" id="compare-btn" class="btn btn-secondary" title="Chạy cả FIFO gốc và Smart Memory trên cùng bài toán này">
-                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/></svg>
-                  <span>So sánh FIFO vs Smart</span>
+                <button type="button" id="compare-btn" class="btn btn-secondary" title="So sánh trực tiếp các cơ chế bộ nhớ trên cùng bài toán">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="5" height="18"/><rect x="10" y="3" width="5" height="18"/><rect x="17" y="3" width="4" height="18"/></svg>
+                  <span id="compare-btn-label">So sánh 3 bộ nhớ</span>
                 </button>
                 <button type="button" id="reset-btn" class="btn btn-ghost" title="Xóa kết quả hiện tại">
-                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
                   <span>Đặt lại</span>
                 </button>
               </div>
@@ -284,45 +309,48 @@
           </div>
         </aside>
 
-        <!-- RIGHT WORKSPACE -->
+        <!-- RIGHT MONOGRAPH WORKSPACE -->
         <div class="workspace">
-          <div class="card" id="task-preview-block">
-            <div class="card-head">
+          <div class="frame" id="task-preview-block">
+            <div class="frame-head">
               <div class="head-left">
-                <span class="card-title mono" id="preview-title">Đề bài đang chọn</span>
-                <span class="pill-tag" id="preview-meta">humaneval</span>
+                <span class="frame-title mono" id="preview-title">Đề bài đang chọn</span>
+                <span class="tag" id="preview-meta">humaneval</span>
               </div>
               <button type="button" id="btn-copy-prompt" class="btn btn-xs">
-                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="13" height="13"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 <span>Sao chép</span>
               </button>
             </div>
             <pre class="code-view" id="preview-body">Đang tải dữ liệu...</pre>
           </div>
 
-          <!-- SIDE-BY-SIDE A/B COMPARISON PANEL -->
-          <div id="compare-area" class="card hidden">
-            <div class="card-head">
-              <span class="card-title">So sánh trực tiếp: FIFO (Bài gốc) vs Smart Memory</span>
+          <!-- 3-WAY / 2-WAY MEMORY COMPARISON -->
+          <div id="compare-area" class="frame hidden">
+            <div class="frame-head">
+              <div class="frame-heading">
+                <span class="sec-index">VS</span>
+                <span class="frame-title" id="compare-title">Đối chiếu trực tiếp cơ chế bộ nhớ</span>
+              </div>
               <button type="button" id="btn-close-compare" class="btn btn-xs">Đóng</button>
             </div>
             <div id="compare-body" class="compare-grid"></div>
           </div>
 
-          <!-- SINGLE RUN RESULT PANEL -->
+          <!-- SINGLE RUN RESULT -->
           <div id="result-area" class="hidden">
             <div class="summary-strip" id="summary-strip"></div>
 
-            <div id="gen-tests-block" class="card hidden">
-              <div class="card-head">
-                <span class="card-title">Bộ Unit Test tự sinh (lọc AST)</span>
-                <span class="pill-tag" id="gen-tests-count"></span>
+            <div id="gen-tests-block" class="frame hidden">
+              <div class="frame-head">
+                <span class="frame-title">Bộ Unit Test tự sinh (lọc AST)</span>
+                <span class="tag" id="gen-tests-count"></span>
               </div>
               <pre class="code-view" id="gen-tests-body"></pre>
             </div>
 
             <div class="section-bar">
-              <span class="section-label">Diễn tiến từng lượt thử (Algorithm 1)</span>
+              <span class="section-label">Diễn tiến từng lượt thử · Algorithm 1</span>
               <div class="mini-actions">
                 <button type="button" id="btn-expand-all" class="btn btn-xs">Mở tất cả</button>
                 <button type="button" id="btn-collapse-all" class="btn btn-xs">Thu gọn</button>
@@ -332,8 +360,8 @@
           </div>
 
           <div id="empty-result-note" class="empty-state">
-            <div class="empty-title">Sẵn sàng chạy thực nghiệm</div>
-            <p>Chọn một bài toán ở cột trái, chọn chế độ <strong>Reflexion</strong> hoặc <strong>Smart Memory</strong>, rồi nhấn <strong>Chạy thử nghiệm</strong> hoặc <strong>So sánh FIFO vs Smart</strong>.</p>
+            <div class="empty-title">Sẵn sàng thực nghiệm</div>
+            <p>Chọn bài toán bên trái, chọn cơ chế bộ nhớ (<strong>FIFO</strong>, <strong>Smart</strong> hoặc <strong>Evidence</strong>), rồi nhấn <strong>Chạy thử nghiệm</strong> hoặc <strong>So sánh 3 bộ nhớ</strong> để quan sát từng bước <code>Actor → Evaluator → Reflection</code>.</p>
           </div>
         </div>
       </div>
@@ -341,22 +369,36 @@
 
     <!-- TAB 2: RESULTS & PAPER COMPARISON -->
     <section id="tab-results" class="tab-panel">
+      <!-- Dedicated HumanEval+ Memory Experiment Report (from scripts/run_memory_experiment.py) -->
+      <div id="memory-report-section" class="hidden">
+        <div class="section-header-row">
+          <div>
+            <div class="eyebrow">01 &middot; MEMORY EXPERIMENT</div>
+            <h2>Báo cáo đối chiếu bộ nhớ trên HumanEval+</h2>
+            <p class="muted" id="memory-report-meta"></p>
+          </div>
+        </div>
+        <div class="frame table-frame" id="memory-report-wrap"></div>
+        <div class="divider"></div>
+      </div>
+
       <div class="section-header-row">
         <div>
+          <div class="eyebrow">02 &middot; SAVED RUNS</div>
           <h2>Kết quả thực nghiệm đã lưu</h2>
-          <p class="muted">Tự động nạp từ <code>results/runs/*/summary.json</code>. Nhấn vào từng dòng để kiểm tra chi tiết log từng bài.</p>
+          <p class="muted">Nạp từ <code>results/runs/*/summary.json</code>. Nhấn vào từng hàng để xem log từng bài toán.</p>
         </div>
         <button type="button" id="refresh-runs-btn" class="btn btn-secondary">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
           <span>Làm mới</span>
         </button>
       </div>
 
-      <div id="runs-table-wrap" class="card table-card"></div>
+      <div id="runs-table-wrap" class="frame table-frame"></div>
 
-      <div id="run-detail-panel" class="card hidden">
-        <div class="card-head">
-          <span class="card-title" id="detail-run-title">Chi tiết log</span>
+      <div id="run-detail-panel" class="frame hidden">
+        <div class="frame-head">
+          <span class="frame-title" id="detail-run-title">Chi tiết log</span>
           <div class="filter-bar" id="detail-filters">
             <button type="button" class="filter-btn active" data-filter="all">Tất cả</button>
             <button type="button" class="filter-btn" data-filter="passed">Pass</button>
@@ -369,7 +411,9 @@
       </div>
 
       <div id="figures-section" class="hidden">
-        <h2>Biểu đồ thực nghiệm (results/figures/)</h2>
+        <div class="divider"></div>
+        <div class="eyebrow">03 &middot; FIGURES</div>
+        <h2>Biểu đồ thực nghiệm</h2>
         <div id="figures-grid" class="figures-grid"></div>
       </div>
 
@@ -377,24 +421,25 @@
 
       <div class="section-header-row">
         <div>
+          <div class="eyebrow">REFERENCE &middot; SHINN ET AL. (2023)</div>
           <h2>Mốc tham chiếu bài báo gốc (Shinn et al., NeurIPS 2023)</h2>
-          <p class="muted">Số liệu trích từ Table 1, Table 2, Table 3 và Table 5 (<code>arXiv:2303.11366v4</code>) để đối chiếu trực tiếp.</p>
+          <p class="muted">Số liệu trích từ Table 1, Table 2, Table 3 và Table 5 (<code>arXiv:2303.11366v4</code>).</p>
         </div>
       </div>
 
       <div class="ref-grid">
-        <div class="card table-card">
-          <div class="card-head"><span class="card-title">Table 1 &amp; 2 — Programming (GPT-4)</span></div>
+        <div class="frame table-frame">
+          <div class="frame-head"><span class="frame-title">Table 1 &amp; 2 — Programming (GPT-4)</span></div>
           <div class="table-wrap" id="ref-table-prog"></div>
         </div>
-        <div class="card table-card">
-          <div class="card-head"><span class="card-title">Table 3 — Ablation (HumanEval Rust)</span></div>
+        <div class="frame table-frame">
+          <div class="frame-head"><span class="frame-title">Table 3 — Ablation (HumanEval Rust)</span></div>
           <div class="table-wrap" id="ref-table-ablation"></div>
         </div>
       </div>
 
-      <div class="card table-card" style="margin-top: 16px;">
-        <div class="card-head"><span class="card-title">Table 5 — HotPotQA (100 câu hỏi, đa mô hình)</span></div>
+      <div class="frame table-frame" style="margin-top: 16px;">
+        <div class="frame-head"><span class="frame-title">Table 5 — HotPotQA (100 câu hỏi, đa mô hình)</span></div>
         <div class="table-wrap" id="ref-table-qa"></div>
       </div>
     </section>
@@ -403,35 +448,36 @@
     <section id="tab-datasets" class="tab-panel">
       <div class="section-header-row">
         <div>
+          <div class="eyebrow">DATASETS &middot; PROCESSED BENCHMARKS</div>
           <h2>Trình duyệt tập dữ liệu</h2>
-          <p class="muted">Dữ liệu chuẩn đã lưu cục bộ trong <code>data/processed/</code>.</p>
+          <p class="muted">Dữ liệu đã chuẩn hóa cục bộ trong <code>data/processed/</code> (kèm HumanEval+ v0.1.10).</p>
         </div>
         <div class="inline-controls">
           <div class="pill-group compact" id="browser-ds-pills">
-            <button type="button" class="pill-btn active" data-ds="humaneval">HumanEval <span class="count">164</span></button>
+            <button type="button" class="pill-btn active" data-ds="humaneval">HumanEval+ <span class="count">164</span></button>
             <button type="button" class="pill-btn" data-ds="mbpp">MBPP Test <span class="count">257</span></button>
             <button type="button" class="pill-btn" data-ds="hotpotqa">HotPotQA <span class="count">100</span></button>
           </div>
           <div class="search-input-wrap compact">
-            <svg class="ic search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <svg class="ic search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input type="text" id="browser-search" placeholder="Tìm kiếm..." />
           </div>
         </div>
       </div>
 
-      <div class="card table-card">
+      <div class="frame table-frame">
         <div class="table-wrap" id="browser-table-wrap"></div>
       </div>
 
       <div class="pagination">
         <button type="button" id="page-prev" class="btn btn-secondary">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="15 18 9 12 15 6"/></svg>
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="15 18 9 12 15 6"/></svg>
           <span>Trang trước</span>
         </button>
         <span id="page-info" class="mono muted"></span>
         <button type="button" id="page-next" class="btn btn-secondary">
           <span>Trang sau</span>
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="9 18 15 12 9 6"/></svg>
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>
     </section>

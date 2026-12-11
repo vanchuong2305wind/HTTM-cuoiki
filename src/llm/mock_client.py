@@ -21,7 +21,7 @@ class MockLLMClient(BaseLLMClient):
         self,
         messages: List[Dict[str, str]],
         temperature: float = 0.0,
-        max_tokens: int = 1024,
+        max_tokens: Optional[int] = 1024,
         stop: Optional[List[str]] = None,
     ) -> LLMResponse:
         self.calls.append(messages)

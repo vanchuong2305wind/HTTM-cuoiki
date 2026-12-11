@@ -12,6 +12,12 @@ profiles:
     model: "llama-3.3-70b-versatile"
     api_key_env: "GROQ_API_KEY"
 
+  groq_gpt_oss20b:
+    base_url: "https://api.groq.com/openai/v1"
+    model: "openai/gpt-oss-20b"
+    api_key_env: "GROQ_API_KEY"
+    reasoning_effort: "low"
+
   gemini_flash:
     base_url: "https://generativelanguage.googleapis.com/v1beta/openai"
     model: "gemini-2.0-flash"
