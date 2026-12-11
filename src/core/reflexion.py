@@ -47,8 +47,8 @@ class ReflexionRunner:
     Implements Algorithm 1 from Shinn et al. (2023) with optional extensions:
       - `memory_type="fifo"`: exact sliding-window memory from the original paper.
       - `memory_type="smart"`: structured, deduplicated, relevance-ranked, token-budgeted memory.
-      - `score_threshold`: acceptance score threshold tau (default 1.0 or binary `eval_res.passed`).
-      - `stop_on_stagnation`: stops early when consecutive failed trials repeat identical feedback with no score gain.
+      - `score_threshold`: optional early-stop cutoff for the evaluator score.
+      - `stop_on_stagnation`: stops early when consecutive failures repeat an output and its feedback.
     """
 
     def __init__(
@@ -84,10 +84,11 @@ class ReflexionRunner:
         self.use_cross_task_bank = use_cross_task_bank
 
     def run(self, task_id: str, task: Any) -> EpisodeResult:
-        use_smart = self.memory_type == "smart"
+        evidence = self.memory_type == "evidence"
+        use_smart = self.memory_type in ("smart", "evidence")
         fifo_mem = EpisodicMemory(capacity=self.memory_capacity)
         smart_mem = SmartEpisodicMemory(
-            capacity=max(self.memory_capacity, 4),
+            capacity=self.memory_capacity,
             max_tokens=self.memory_token_budget,
             bank_path=self.memory_bank_path,
         )
@@ -129,12 +130,17 @@ class ReflexionRunner:
                 prev_trial=prev_trial,
             )
             eval_res = self.evaluator.evaluate(task=task, trajectory=trajectory, output=output)
+            if evidence and prev_trial is not None:
+                eval_res.details["memory_evidence"] = smart_mem.observe_repair(
+                    prev_trial.eval_result.details.get("per_test", []), eval_res.details.get("per_test", [])
+                )
 
-            # Support custom acceptance threshold tau if explicitly configured
             trial_passed = eval_res.passed
-            if (not trial_passed) and (self.score_threshold is not None) and (eval_res.score >= self.score_threshold):
-                trial_passed = True
-                eval_res.passed = True
+            reached_threshold = (
+                not trial_passed
+                and self.score_threshold is not None
+                and eval_res.score >= self.score_threshold
+            )
 
             ref_text: Optional[str] = None
             ref_p_tok = 0
@@ -148,23 +154,25 @@ class ReflexionRunner:
             else:
                 consecutive_failures += 1
 
-            # Detect stagnation: repeated identical failure feedback + no score improvement
-            is_stagnated = False
-            if (
+            is_stagnated = (
                 self.stop_on_stagnation
                 and (not trial_passed)
                 and prev_trial is not None
                 and (not prev_trial.eval_result.passed)
                 and eval_res.score <= prev_trial.eval_result.score
-                and eval_res.feedback
+                and bool(output.strip())
+                and bool(eval_res.feedback.strip())
+                and output.strip() == prev_trial.output.strip()
                 and eval_res.feedback.strip() == prev_trial.eval_result.feedback.strip()
-            ):
-                is_stagnated = True
+            )
 
             should_stop = False
             if trial_passed and self.stop_on_pass:
                 should_stop = True
                 stop_reason = "passed"
+            elif reached_threshold and self.stop_on_pass:
+                should_stop = True
+                stop_reason = "score_threshold"
             elif is_stagnated:
                 should_stop = True
                 stop_reason = "stagnation"
@@ -191,6 +199,7 @@ class ReflexionRunner:
                         severity=max(0.2, severity),
                         task_id=task_id,
                         persist_to_bank=self.use_cross_task_bank,
+                        target_test=eval_res.details.get("reflection_target", ""),
                     )
                 else:
                     fifo_mem.add(ref_text)
@@ -229,5 +238,8 @@ class ReflexionRunner:
                 "memory_type": self.memory_type,
                 "stop_reason": stop_reason,
                 "memory_stats": last_mem_stats,
+                "estimated_memory_tokens_total": sum(
+                    estimate_tokens(entry) for trial in trials for entry in trial.memory_used
+                ),
             },
         )

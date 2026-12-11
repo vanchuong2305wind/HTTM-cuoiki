@@ -129,6 +129,7 @@ assert add_pos(0, 0) == 0
         self.assertEqual(res_nt["num_trials"], 2)
         self.assertEqual(res_nt["num_generated_tests"], 0)
         self.assertTrue(res_nt["gt_passed"])
+        self.assertIsNone(res_nt["internal_passed"])
 
         # no_reflection: generates tests, skips reflection step
         llm_no_ref = MockLLMClient(
@@ -156,9 +157,12 @@ assert add_pos(0, 0) == 0
             {"internal_passed": True, "gt_passed": False},  # FP
             {"internal_passed": False, "gt_passed": True},  # FN
             {"internal_passed": False, "gt_passed": False},  # TN
+            {"internal_passed": None, "gt_passed": True},
+            {"internal_passed": False, "gt_passed": False, "num_generated_tests": 0},
         ]
         stats = compute_test_confusion_matrix(records)
-        self.assertAlmostEqual(stats["pass_at_1"], 4 / 6)
+        self.assertAlmostEqual(stats["pass_at_1"], 5 / 8)
+        self.assertEqual(stats["internal_evaluated"], 6)
         self.assertAlmostEqual(stats["tp_rate"], 0.75)
         self.assertAlmostEqual(stats["fp_rate"], 0.25)
         self.assertAlmostEqual(stats["fn_rate"], 0.50)

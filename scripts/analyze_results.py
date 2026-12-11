@@ -51,6 +51,7 @@ def main() -> None:
             "memory_type",
             "n",
             "pass_at_1",
+            "internal_evaluated",
             "tp_rate",
             "fp_rate",
             "fn_rate",

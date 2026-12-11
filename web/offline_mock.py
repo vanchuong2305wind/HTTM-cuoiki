@@ -39,7 +39,7 @@ def build_offline_programming_mock(problem: Dict, mode: str, memory_type: str = 
             test_lines = [f"assert callable({entry})"]
 
     gen_tests_resp = "```python\n" + "\n".join(test_lines[:4]) + "\n```"
-    if memory_type == "smart":
+    if memory_type in ("smart", "evidence"):
         reflection_resp = (
             "ErrorType: logic\n"
             f"Cause: `{entry}` returned placeholder None instead of implementing the docstring logic.\n"

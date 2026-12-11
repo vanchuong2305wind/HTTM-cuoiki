@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
 from src.core.reflexion import BaseActor, BaseEvaluator, BaseReflector, ReflexionRunner
-from src.core.smart_memory import SmartEpisodicMemory, parse_structured_reflection
+from src.core.smart_memory import SmartEpisodicMemory, estimate_tokens, parse_structured_reflection
 from src.core.types import EvalResult, TrialRecord
 from web.app import create_app
 
@@ -64,6 +64,9 @@ class TestSmartMemoryAndResourceControl(unittest.TestCase):
         self.assertIn(">=", cause)
         self.assertIn("inclusive", rule)
 
+        _, _, rule = parse_structured_reflection("ErrorType: logic | Cause: Missing mask | Rule: Use `x | mask`.")
+        self.assertEqual(rule, "Use `x | mask`.")
+
         et2, cause2, rule2 = parse_structured_reflection("First sentence explains bug. Second gives fix. Third extra.")
         self.assertEqual(et2, "general")
         self.assertEqual(cause2, "")
@@ -108,6 +111,24 @@ class TestSmartMemoryAndResourceControl(unittest.TestCase):
             self.assertIn("(Prior Task)", retrieved[0])
             self.assertIn("Division by zero", retrieved[0])
 
+    def test_tight_budget_keeps_whole_rule_or_skips_it(self):
+        rule = "Use >= when the score equals zero."
+        reflection = f"ErrorType: logic\nCause: An inclusive boundary is necessary.\nRule: {rule}"
+        tight = SmartEpisodicMemory(max_tokens=estimate_tokens(rule))
+        tight.add(reflection)
+        selected, stats = tight.retrieve()
+        self.assertEqual(selected, [rule])
+        self.assertEqual(stats["memory_tokens_used"], tight.max_tokens)
+
+        tiny = SmartEpisodicMemory(max_tokens=2)
+        tiny.add(reflection)
+        self.assertEqual(tiny.retrieve()[0], [])
+
+    def test_dedup_preserves_rules_with_different_comparisons(self):
+        mem = SmartEpisodicMemory()
+        self.assertTrue(mem.add("Rule: Use >= for every score at the threshold."))
+        self.assertTrue(mem.add("Rule: Use > for every score at the threshold."))
+
     def test_runner_stagnation_early_stop(self):
         runner = ReflexionRunner(
             actor=_RepeatingActor(["bad", "bad", "bad", "bad"]),
@@ -137,9 +158,20 @@ class TestSmartMemoryAndResourceControl(unittest.TestCase):
             score_threshold=0.8,
         )
         ep = runner.run("tau1", {"prompt": "def f(x): pass"})
-        self.assertTrue(ep.passed)
+        self.assertFalse(ep.passed)
+        self.assertFalse(ep.trials[0].eval_result.passed)
         self.assertEqual(ep.num_trials, 1)
-        self.assertEqual(ep.metadata["stop_reason"], "passed")
+        self.assertEqual(ep.metadata["stop_reason"], "score_threshold")
+
+    def test_different_outputs_do_not_stagnate_on_binary_feedback(self):
+        runner = ReflexionRunner(
+            actor=_RepeatingActor(["guess one", "guess two", "correct"]),
+            evaluator=_ScoredEvaluator([0.0, 0.0, 1.0], ["incorrect", "incorrect", "correct"]),
+            reflector=_StructuredReflector(),
+            max_trials=3,
+            stop_on_stagnation=True,
+        )
+        self.assertTrue(runner.run("qa", "question").passed)
 
     def test_web_api_smart_memory_offline_run(self):
         app = create_app()

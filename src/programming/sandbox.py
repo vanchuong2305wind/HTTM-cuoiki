@@ -202,6 +202,7 @@ def compute_test_confusion_matrix(records: List[Dict]) -> Dict[str, float]:
         return {
             "n": 0,
             "pass_at_1": 0.0,
+            "internal_evaluated": 0,
             "tp": 0,
             "fp": 0,
             "fn": 0,
@@ -215,10 +216,12 @@ def compute_test_confusion_matrix(records: List[Dict]) -> Dict[str, float]:
     tp = fp = fn = tn = 0
     gt_passed = 0
     for rec in records:
-        int_pass = bool(rec.get("internal_passed", False))
         gt_pass = bool(rec.get("gt_passed", False))
         if gt_pass:
             gt_passed += 1
+        int_pass = rec.get("internal_passed")
+        if int_pass is None or rec.get("num_generated_tests") == 0:
+            continue
         if int_pass and gt_pass:
             tp += 1
         elif int_pass and not gt_pass:
@@ -233,6 +236,7 @@ def compute_test_confusion_matrix(records: List[Dict]) -> Dict[str, float]:
     return {
         "n": n,
         "pass_at_1": gt_passed / n,
+        "internal_evaluated": pos_int + neg_int,
         "tp": tp,
         "fp": fp,
         "fn": fn,

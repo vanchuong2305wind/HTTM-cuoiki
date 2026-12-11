@@ -44,7 +44,7 @@ def main() -> None:
     parser.add_argument("--max-trials", type=int, default=None)
     parser.add_argument("--max-tests", type=int, default=6)
     parser.add_argument("--memory-capacity", type=int, default=1)
-    parser.add_argument("--memory-type", choices=["fifo", "smart"], default="fifo")
+    parser.add_argument("--memory-type", choices=["fifo", "smart", "evidence"], default="fifo")
     parser.add_argument("--memory-budget", type=int, default=180, help="Max token budget for smart memory")
     parser.add_argument("--score-threshold", type=float, default=None, help="Optional internal test pass-ratio threshold tau")
     parser.add_argument("--stop-on-stagnation", action="store_true")
@@ -64,7 +64,7 @@ def main() -> None:
     if args.limit is not None:
         problems = problems[: args.limit]
 
-    mem_suffix = "" if args.memory_type == "fifo" else f"_smart{args.memory_budget}"
+    mem_suffix = "" if args.memory_type == "fifo" else f"_{args.memory_type}{args.memory_budget}"
     run_name = f"prog_{args.benchmark}_{args.mode}_{args.profile}{mem_suffix}"
     out_dir = Path(args.out_dir or f"results/runs/{run_name}")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -108,6 +108,7 @@ def main() -> None:
             records.append(res)
 
     cm = compute_test_confusion_matrix(records)
+    plus_scores = [r["plus_passed"] for r in records if "plus_passed" in r]
     total_p = sum(r["total_prompt_tokens"] for r in records)
     total_c = sum(r["total_completion_tokens"] for r in records)
     avg_trials = sum(r["num_trials"] for r in records) / len(records) if records else 0.0
@@ -119,9 +120,11 @@ def main() -> None:
         "run_name": run_name,
         "task_type": "programming",
         "benchmark": args.benchmark,
+        "humanevalplus_n": len(plus_scores),
+        "humanevalplus_pass_at_1": sum(plus_scores) / len(plus_scores) if plus_scores else None,
         "mode": args.mode,
         "memory_type": args.memory_type,
-        "memory_budget": args.memory_budget if args.memory_type == "smart" else None,
+        "memory_budget": args.memory_budget if args.memory_type != "fifo" else None,
         "stop_on_stagnation": args.stop_on_stagnation,
         "stagnation_stops": stagnated,
         "profile": args.profile,

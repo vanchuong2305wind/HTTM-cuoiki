@@ -202,15 +202,15 @@ def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
         offline_mock = bool(payload.get("offline_mock", False))
         temperature = float(payload.get("temperature", 0.0))
         memory_type = payload.get("memory_type", "fifo")
-        if memory_type not in ("fifo", "smart"):
+        allowed_memory = ("fifo", "smart", "evidence") if domain == "programming" else ("fifo", "smart")
+        if memory_type not in allowed_memory:
             return jsonify({"error": f"Invalid memory_type: {memory_type}"}), 400
         memory_budget = int(payload.get("memory_budget", 180))
         stop_on_stagnation = bool(payload.get("stop_on_stagnation", False))
-        raw_thresh = payload.get("score_threshold", None)
-        score_threshold = float(raw_thresh) if (raw_thresh not in (None, "")) else None
-
         try:
             if domain == "programming":
+                raw_thresh = payload.get("score_threshold")
+                score_threshold = float(raw_thresh) if raw_thresh not in (None, "") else None
                 mode = payload.get("mode", "reflexion")
                 if mode not in PROG_MODE_FLAGS:
                     return jsonify({"error": f"Invalid mode: {mode}"}), 400
@@ -260,9 +260,9 @@ def create_app(runs_dir: Path = None, figures_dir: Path = None) -> Flask:
                     stop_on_stagnation=stop_on_stagnation,
                 )
                 result = runner.solve(problem)
-                int_pass = bool(result["internal_passed"])
+                int_pass = result["internal_passed"]
                 gt_pass = bool(result["gt_passed"])
-                if not flags["use_test_generation"]:
+                if int_pass is None:
                     cm_label = "N/A"
                 elif int_pass and gt_pass:
                     cm_label = "TP"

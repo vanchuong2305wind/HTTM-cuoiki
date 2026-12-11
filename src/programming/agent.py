@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from src.core.reflexion import BaseActor, BaseEvaluator, BaseReflector, ReflexionRunner
 from src.core.types import EvalResult, TrialRecord
 from src.llm.client import BaseLLMClient
+from src.programming.humanevalplus import grade_plus, load_plus_tests
 from src.programming.prompts import (
     build_code_init_messages,
     build_code_refine_messages,
@@ -111,6 +112,11 @@ class CodeReflector(BaseReflector):
             use_test_generation=self.use_test_generation,
             structured=self.structured,
         )
+        if self.structured:
+            failed = next((r["test"] for r in eval_result.details.get("per_test", []) if not r["passed"]), "")
+            if failed:
+                eval_result.details["reflection_target"] = failed
+                messages[-1]["content"] += f"\nFocus the Rule on this failing internal test: {failed}"
         resp = self.llm.chat(messages, temperature=self.temperature, max_tokens=self.max_tokens)
         return resp.content.strip(), resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
 
@@ -143,6 +149,8 @@ class ProgrammingExperimentRunner:
         memory_bank_path: Optional[str] = None,
         use_cross_task_bank: bool = False,
     ):
+        if score_threshold is not None and not 0.0 < score_threshold <= 1.0:
+            raise ValueError("The internal test threshold must be greater than 0 and at most 1.")
         self.llm = llm
         self.max_trials = max_trials
         self.memory_capacity = memory_capacity
@@ -174,7 +182,7 @@ class ProgrammingExperimentRunner:
         return tests, resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
 
     def solve(self, problem: Dict[str, Any]) -> Dict[str, Any]:
-        task = dict(problem)
+        task = {key: problem[key] for key in ("prompt", "entry_point")}
         test_p_tok = test_c_tok = 0
         test_lat = 0.0
         gen_tests: List[str] = []
@@ -197,7 +205,7 @@ class ProgrammingExperimentRunner:
         reflector = CodeReflector(
             llm=self.llm,
             use_test_generation=self.use_test_generation,
-            structured=(self.memory_type == "smart"),
+            structured=(self.memory_type in ("smart", "evidence")),
             temperature=self.temperature,
         )
 
@@ -220,15 +228,17 @@ class ProgrammingExperimentRunner:
 
         # Single final ground-truth check (strictly Pass@1 compliant)
         gt_passed, gt_error = run_ground_truth(ep.final_output, problem, timeout=5.0)
-        internal_passed = ep.trials[-1].eval_result.passed if ep.trials else False
+        final_eval = ep.trials[-1].eval_result if ep.trials else None
+        internal_passed = final_eval.passed if final_eval and final_eval.details.get("per_test") else None
 
-        return {
+        result = {
             "task_id": problem["task_id"],
             "entry_point": problem["entry_point"],
             "benchmark": problem.get("benchmark", "humaneval"),
             "memory_type": self.memory_type,
             "stop_reason": ep.metadata.get("stop_reason", "max_trials"),
             "memory_stats": ep.metadata.get("memory_stats", {}),
+            "estimated_memory_tokens_total": ep.metadata["estimated_memory_tokens_total"],
             "generated_tests": gen_tests,
             "num_generated_tests": len(gen_tests),
             "internal_passed": internal_passed,
@@ -241,3 +251,8 @@ class ProgrammingExperimentRunner:
             "test_gen_latency_ms": test_lat,
             "trials": [tr.to_dict() for tr in ep.trials],
         }
+        if problem.get("benchmark") == "humaneval" and problem["task_id"] in load_plus_tests():
+            result["plus_passed"], result["plus_error"] = grade_plus(
+                ep.final_output, problem["task_id"], problem["entry_point"]
+            )
+        return result

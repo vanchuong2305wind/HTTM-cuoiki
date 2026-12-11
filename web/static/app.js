@@ -104,6 +104,11 @@ document.querySelectorAll("#domain-switch .seg-btn").forEach((btn) => {
 
 function setDomain(domain) {
   state.domain = domain;
+  const evidenceButton = document.querySelector('[data-mem="evidence"]');
+  evidenceButton.classList.toggle("hidden", domain !== "programming");
+  if (domain !== "programming" && state.memoryType === "evidence") {
+    document.querySelector('[data-mem="fifo"]').click();
+  }
   document.querySelectorAll("#domain-switch .seg-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.domain === domain);
   });
@@ -155,7 +160,7 @@ function syncModeControls() {
   const isProg = state.domain === "programming";
   const useCustom = document.getElementById("use-custom").checked;
   const offline = document.getElementById("offline-mock").checked;
-  const isSmartMem = state.memoryType === "smart";
+  const isSmartMem = state.memoryType !== "fifo";
 
   document.getElementById("prog-dataset-box").classList.toggle("hidden", !isProg || useCustom);
   document.getElementById("prog-strategy-box").classList.toggle("hidden", !isProg);
@@ -462,8 +467,8 @@ function renderRunResult(res) {
   const mockTag = res.offline_mock ? `<span class="badge badge-soft">OFFLINE</span>` : "";
   const memStats = res.memory_stats || {};
   const memTag =
-    res.memory_type === "smart"
-      ? `<span class="badge badge-outline">SMART ${memStats.memory_tokens_used || 0}t</span>`
+    res.memory_type === "smart" || res.memory_type === "evidence"
+      ? `<span class="badge badge-outline">${res.memory_type === "evidence" ? "EVIDENCE" : "SMART"} ${memStats.memory_tokens_used || 0}t</span>`
       : `<span class="badge badge-soft">FIFO</span>`;
 
   const metric3Label = isProg ? "Phân loại Test (Table 2)" : "Best Token F1";
@@ -473,6 +478,7 @@ function renderRunResult(res) {
     <div class="metric-cell">
       <div class="metric-label">Ground-Truth</div>
       <div class="metric-value">${badgeHtml}${memTag}${mockTag}</div>
+      ${typeof res.plus_passed === "boolean" ? `<div>HumanEval+ ${res.plus_passed ? "PASS" : "FAIL"}</div>` : ""}
     </div>
     <div class="metric-cell">
       <div class="metric-label">Số lượt thử</div>
@@ -540,6 +546,13 @@ function renderRunResult(res) {
         ? `<div class="sub-head"><span class="sub-label">Self-Reflection (sr_${tr.trial})</span></div>
            <div class="reflection-box">${esc(tr.reflection)}</div>`
         : "";
+      const observations = ev.details?.memory_evidence || [];
+      const evidenceHtml = observations.map((item) =>
+        `<div class="reflection-box">${esc(item.rule)}<br><code>${esc(item.target_test)}</code>
+         · ${item.before ? "PASS" : "FAIL"} → ${item.after ? "PASS" : "FAIL"}
+         · ${item.supported ? "Có bằng chứng" : "Chưa có bằng chứng"}
+         · ${item.regressions.length} test từng đạt bị lỗi</div>`
+      ).join("");
 
       return `
         <details class="trial-card" open>
@@ -555,6 +568,7 @@ function renderRunResult(res) {
             ${memHtml}
             ${outputSection}
             ${fbHtml}
+            ${evidenceHtml}
             ${refHtml}
           </div>
         </details>`;

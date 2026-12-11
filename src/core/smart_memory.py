@@ -9,15 +9,15 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 
-_TOKEN_RE = re.compile(r"[a-zA-Z0-9_]+")
+_TOKEN_RE = re.compile(r"\w+")
+_TOKEN_PIECE_RE = re.compile(r"\w+|[^\w\s]")
+_RULE_CONDITION_RE = re.compile(r"==|!=|<=|>=|<|>|\b(?:not|never|unless|except)\b", re.IGNORECASE)
+_FIELD_RE = re.compile(r"(?:^|\n|\|)[ \t]*(ErrorType|Cause|Rule)[ \t]*:[ \t]*", re.IGNORECASE)
 
 
 def estimate_tokens(text: str) -> int:
-    """Lightweight whitespace/subword token estimator (~1.3 tokens per word)."""
-    if not text:
-        return 0
-    words = text.split()
-    return max(1, int(math.ceil(len(words) * 1.3)))
+    """Estimate token cost for text and code without assuming a model tokenizer."""
+    return sum(math.ceil(len(piece.encode("utf-8")) / 4) for piece in _TOKEN_PIECE_RE.findall(text))
 
 
 def _tokenize_norm(text: str) -> List[str]:
@@ -46,20 +46,11 @@ def parse_structured_reflection(raw_text: str) -> Tuple[str, str, str]:
     Falls back cleanly to raw text when an LLM responds in free-form prose.
     """
     text = raw_text.strip()
-    err_type = "general"
-    cause = ""
-    rule = ""
-
-    m_type = re.search(r"ErrorType\s*:\s*([^\n|]+)", text, flags=re.IGNORECASE)
-    m_cause = re.search(r"Cause\s*:\s*([^\n|]+)", text, flags=re.IGNORECASE)
-    m_rule = re.search(r"Rule\s*:\s*([^\n|]+)", text, flags=re.IGNORECASE)
-
-    if m_type:
-        err_type = m_type.group(1).strip().lower()
-    if m_cause:
-        cause = m_cause.group(1).strip()
-    if m_rule:
-        rule = m_rule.group(1).strip()
+    fields = _FIELD_RE.split(text)
+    values = {name.lower(): value.strip() for name, value in zip(fields[1::2], fields[2::2])}
+    err_type = values.get("errortype", "").lower() or "general"
+    cause = values.get("cause", "")
+    rule = values.get("rule", "")
 
     if not rule:
         # Compact fallback: keep at most 2 concise sentences from free-form text
@@ -78,9 +69,11 @@ class MemoryEntry:
     severity: float = 1.0
     task_id: str = ""
     token_count: int = 0
+    target_test: str = ""
+    supported: bool = False
 
-    def compact_text(self) -> str:
-        if self.cause:
+    def compact_text(self, include_cause: bool = True) -> str:
+        if include_cause and self.cause:
             return f"[{self.error_type}] {self.rule} (Cause: {self.cause})"
         return f"[{self.error_type}] {self.rule}"
 
@@ -119,6 +112,7 @@ class SmartEpisodicMemory:
         self._entries: List[MemoryEntry] = []
         self._bank_entries: List[MemoryEntry] = []
         self.num_dedup_skipped = 0
+        self._selected: List[MemoryEntry] = []
 
         if self.bank_path and self.bank_path.exists():
             self._load_bank()
@@ -147,6 +141,7 @@ class SmartEpisodicMemory:
         severity: float = 1.0,
         task_id: str = "",
         persist_to_bank: bool = False,
+        target_test: str = "",
     ) -> bool:
         text = reflection.strip()
         if not text or self.capacity == 0 or self.max_tokens == 0:
@@ -155,9 +150,14 @@ class SmartEpisodicMemory:
         err_type, cause, rule = parse_structured_reflection(text)
         compact = f"[{err_type}] {rule}" + (f" (Cause: {cause})" if cause else "")
 
-        # Suppress near-duplicate reflections within the current task
+        # Keep similar rules when a changed comparison or negation can reverse the fix.
+        conditions = _RULE_CONDITION_RE.findall(rule.casefold())
         for existing in self._entries:
-            if _cosine_similarity(compact, existing.compact_text()) >= self.dedup_threshold:
+            if (
+                existing.target_test == target_test
+                and conditions == _RULE_CONDITION_RE.findall(existing.rule.casefold())
+                and _cosine_similarity(compact, existing.compact_text()) >= self.dedup_threshold
+            ):
                 self.num_dedup_skipped += 1
                 # Refresh recency/severity if repeated
                 existing.trial = max(existing.trial, trial)
@@ -173,16 +173,39 @@ class SmartEpisodicMemory:
             severity=max(0.0, min(1.0, float(severity))),
             task_id=task_id,
             token_count=estimate_tokens(compact),
+            target_test=target_test,
         )
         self._entries.append(entry)
         if len(self._entries) > self.capacity:
             # Drop lowest-severity oldest entry instead of blind FIFO
-            self._entries.sort(key=lambda e: (e.severity, e.trial))
+            self._entries.sort(key=lambda e: (e.supported, e.severity, e.trial))
             self._entries.pop(0)
 
         if persist_to_bank:
             self._append_bank(entry)
         return True
+
+    def observe_repair(self, before: List[Dict], after: List[Dict]) -> List[Dict]:
+        """Attribute transitions only to notes actually supplied to the repair prompt."""
+        previous = {row["test"]: row["passed"] for row in before}
+        current = {row["test"]: row["passed"] for row in after}
+        if not previous or previous.keys() != current.keys():
+            return []
+        regressions = [test for test in previous if previous[test] and not current[test]]
+        observations = []
+        for entry in self._selected:
+            target = entry.target_test
+            if target not in previous:
+                continue
+            if not current[target]:
+                entry.supported = False
+            elif not previous[target] and not regressions:
+                entry.supported = True
+            observations.append({
+                "rule": entry.rule, "target_test": target, "before": previous[target],
+                "after": current[target], "regressions": regressions, "supported": entry.supported,
+            })
+        return observations
 
     def retrieve(
         self,
@@ -210,28 +233,25 @@ class SmartEpisodicMemory:
             bank_scored.sort(key=lambda x: x[0], reverse=True)
             candidates.extend(bank_scored[:max_bank_items])
 
-        candidates.sort(key=lambda x: x[0], reverse=True)
+        candidates.sort(key=lambda x: (x[1].supported, x[0]), reverse=True)
 
         selected: List[str] = []
+        self._selected = []
         used_tokens = 0
         raw_tokens_all = sum(estimate_tokens(e.raw_text) for e in self._entries)
 
         for _, entry, is_bank in candidates:
-            formatted = entry.compact_text()
-            if is_bank:
-                formatted = f"(Prior Task) {formatted}"
-            toks = estimate_tokens(formatted)
-            if used_tokens + toks <= self.max_tokens:
-                selected.append(formatted)
-                used_tokens += toks
-            elif not selected and self.max_tokens > 0:
-                # Guarantee at least one truncated reflection fits the budget
-                words = formatted.split()
-                max_words = max(8, int(self.max_tokens / 1.3))
-                truncated = " ".join(words[:max_words]) + "..."
-                selected.append(truncated)
-                used_tokens += estimate_tokens(truncated)
-                break
+            prefix = "(Prior Task) " if is_bank else ""
+            # Preserve the complete instruction. Drop the explanation first if space is tight.
+            for candidate in (entry.compact_text(), entry.compact_text(include_cause=False), entry.rule):
+                formatted = prefix + candidate
+                toks = estimate_tokens(formatted)
+                if used_tokens + toks <= self.max_tokens:
+                    selected.append(formatted)
+                    if not is_bank:
+                        self._selected.append(entry)
+                    used_tokens += toks
+                    break
 
         stats = {
             "entries_total": len(self._entries),
