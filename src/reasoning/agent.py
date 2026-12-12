@@ -1,9 +1,10 @@
 from typing import Any, Dict, List, Optional, Tuple
 
-from src.core.reflexion import BaseActor, BaseEvaluator, BaseReflector, ReflexionRunner
+from src.core.reflexion import BaseActor, BaseEvaluator, BaseReflector, ReflexionRunner, finish_steps
 from src.core.types import EvalResult, TrialRecord
 from src.llm.client import BaseLLMClient
 from src.reasoning.metrics import exact_match, token_f1
+from src.reasoning.review import AnswerReviewer
 from src.reasoning.prompts import (
     build_cot_messages,
     build_react_step_messages,
@@ -35,12 +36,14 @@ class CoTActor(BaseActor):
         use_episodic_trajectory: bool = False,
         temperature: float = 0.0,
         max_tokens: int = 384,
+        direct_answer: bool = False,
     ):
         self.llm = llm
         self.use_gt_context = use_gt_context
         self.use_episodic_trajectory = use_episodic_trajectory
         self.temperature = temperature
         self.max_tokens = max_tokens
+        self.direct_answer = direct_answer
 
     def act(
         self,
@@ -58,12 +61,19 @@ class CoTActor(BaseActor):
             context=context,
             reflections=memory,
             prev_trajectory=prev_traj,
+            direct_answer=self.direct_answer,
         )
         resp = self.llm.chat(messages, temperature=self.temperature, max_tokens=self.max_tokens)
-        action_type, arg = parse_react_action(resp.content)
-        lines = resp.content.strip().splitlines()
-        answer = arg if action_type == "Finish" else (lines[-1].strip() if lines else "")
-        return resp.content.strip(), answer, resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
+        content = resp.content.strip()
+        action_type, arg = parse_react_action(content)
+        if self.direct_answer:
+            answer = "" if resp.finish_reason == "length" else content
+            if answer.startswith(("Finish[", "Action: Finish[")) and action_type == "Finish":
+                answer = arg
+        else:
+            lines = content.splitlines()
+            answer = arg if action_type == "Finish" else (lines[-1].strip() if lines else "")
+        return content, answer, resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
 
 
 class ReActActor(BaseActor):
@@ -89,6 +99,9 @@ class ReActActor(BaseActor):
         memory: List[str],
         prev_trial: Optional[TrialRecord] = None,
     ) -> Tuple[Any, str, int, int, float]:
+        return finish_steps(self.act_steps(task, memory, prev_trial))
+
+    def act_steps(self, task, memory, prev_trial=None):
         env = ReActWikiEnv(paragraphs=task.get("paragraphs", []), mode=self.env_mode)
         prev_traj = str(prev_trial.trajectory) if (self.use_episodic_trajectory and prev_trial) else None
 
@@ -121,6 +134,9 @@ class ReActActor(BaseActor):
 
             action_type, arg = parse_react_action(text)
             obs, done, ans = env.step(action_type, arg)
+            if not done:
+                yield {"kind": "lookup", "trial": prev_trial.trial + 2 if prev_trial else 1,
+                       "action": action_type, "query": arg, "observation": obs}
             lines.append(f"Observation {step}: {obs}")
             if done and ans is not None:
                 final_answer = ans
@@ -160,6 +176,7 @@ class ReasoningReflector(BaseReflector):
             memory=memory,
             context=context,
             structured=self.structured,
+            review_feedback=eval_result.feedback if "review" in eval_result.details else None,
         )
         resp = self.llm.chat(messages, temperature=self.temperature, max_tokens=self.max_tokens)
         return resp.content.strip(), resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
@@ -189,6 +206,7 @@ class ReasoningExperimentRunner:
         stop_on_stagnation: bool = False,
         memory_bank_path: Optional[str] = None,
         use_cross_task_bank: bool = False,
+        self_review: bool = False,
     ):
         self.llm = llm
         self.strategy = strategy
@@ -203,8 +221,12 @@ class ReasoningExperimentRunner:
         self.stop_on_stagnation = stop_on_stagnation
         self.memory_bank_path = memory_bank_path
         self.use_cross_task_bank = use_cross_task_bank
+        self.self_review = self_review
 
     def solve(self, item: Dict[str, Any]) -> Dict[str, Any]:
+        return finish_steps(self.solve_steps(item))
+
+    def solve_steps(self, item):
         s = self.strategy
         use_reflection = "reflexion" in s
         use_epm = "epm" in s
@@ -225,14 +247,18 @@ class ReasoningExperimentRunner:
                 use_gt_context=use_gt,
                 use_episodic_trajectory=use_epm,
                 temperature=self.temperature,
+                max_tokens=1200 if self.self_review else 384,
+                direct_answer=self.self_review,
             )
 
-        evaluator = HotPotQAEvaluator()
+        reviewer = AnswerReviewer(self.llm, item.get("gt_context", "") if use_gt else "") if self.self_review else None
+        evaluator = reviewer if reviewer else HotPotQAEvaluator()
         reflector = ReasoningReflector(
             llm=self.llm,
             use_gt_context=use_gt,
             structured=(self.memory_type == "smart"),
             temperature=self.temperature,
+            max_tokens=512 if self.self_review else 256,
         )
 
         runner = ReflexionRunner(
@@ -250,7 +276,7 @@ class ReasoningExperimentRunner:
             memory_bank_path=self.memory_bank_path,
             use_cross_task_bank=self.use_cross_task_bank,
         )
-        ep = runner.run(task_id=item["task_id"], task=item)
+        ep = yield from runner.run_steps(item["task_id"], item, actor.act_steps if is_react else None)
 
         best_f1 = max((tr.eval_result.details.get("f1", 0.0) for tr in ep.trials), default=0.0)
         return {
@@ -265,7 +291,7 @@ class ReasoningExperimentRunner:
             "final_answer": ep.final_output,
             "best_f1": best_f1,
             "num_trials": ep.num_trials,
-            "total_prompt_tokens": ep.total_prompt_tokens,
-            "total_completion_tokens": ep.total_completion_tokens,
+            "total_prompt_tokens": ep.total_prompt_tokens + (reviewer.prompt_tokens if reviewer else 0),
+            "total_completion_tokens": ep.total_completion_tokens + (reviewer.completion_tokens if reviewer else 0),
             "trials": [tr.to_dict() for tr in ep.trials],
         }

@@ -11,8 +11,10 @@
   <header class="mast"><div class="mast-inner">
     <a class="wordmark" href="{{ url_for('index') }}"><span aria-hidden="true">R</span>Reflexion</a>
     <nav aria-label="Điều hướng chính">
-      <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Hỏi đáp</a>
-      <a href="{{ url_for('results_page') }}" {% if request.endpoint == 'results_page' %}aria-current="page"{% endif %}>Thực nghiệm</a>
+      <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Tình huống</a>
+      <a href="{{ url_for('hotpot_demo') }}" {% if request.endpoint == 'hotpot_demo' %}aria-current="page"{% endif %}>HotPotQA</a>
+      <a href="{{ url_for('results_page') }}" {% if request.endpoint == 'results_page' %}aria-current="page"{% endif %}>Kết quả</a>
+      <a href="{{ url_for('manage_keys') }}" {% if request.endpoint == 'manage_keys' %}aria-current="page"{% endif %}>Khóa API</a>
     </nav>
   </div></header>
   <main>{% block content %}{% endblock %}</main>

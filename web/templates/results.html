@@ -1,8 +1,81 @@
 {% extends "demo_base.html" %}
-{% block title %}Kết quả thực nghiệm{% endblock %}
+{% block title %}Kết quả và bài báo{% endblock %}
+{% macro pct(value) %}{{ "%.1f"|format(value)|replace(".", ",") }}%{% endmacro %}
+{% macro delta(value) %}{{ "%+.1f"|format(value)|replace(".", ",") }} đ.%{% endmacro %}
 {% block content %}
-  <h1>Kết quả thực nghiệm</h1>
-  <p class="lede">So sánh các cách nộp lời giải lập trình trên cùng tập bài HumanEval.</p>
-  <section class="paper report">{% include "paired_results.html" %}</section>
-  <p class="advanced"><a href="{{ url_for('workbench', _anchor='results') }}">Mở công cụ nâng cao và nhật ký chạy →</a></p>
+  {% set source = "https://proceedings.neurips.cc/paper_files/paper/2023/file/1b44b878bb782e6954cd888628510e90-Paper-Conference.pdf" %}
+  <h1>Reflexion cải thiện bao nhiêu?</h1>
+  <p class="lede">Đối chiếu mức thay đổi từ Base sang Reflexion trên từng bộ chấm. Mỗi điểm phần trăm là chênh lệch giữa hai tỷ lệ đúng.</p>
+  <section class="paper report">
+    <h2>HumanEval Python · Pass@1</h2>
+    <p class="muted">Mỗi bài nộp một lời giải để chấm. Bảng 1 của bài báo dùng GPT-4. Đồ án dùng GPT-OSS 20B và mới chấm một phần bộ chuẩn.</p>
+    {% set ref = paper.programming_table1_table2[0] %}
+    <div class="table-wrap"><table class="booktabs">
+      <thead><tr><th>Nguồn và cách nộp</th><th class="num">Base</th><th class="num">Reflexion</th><th class="num">Thay đổi</th></tr></thead>
+      <tbody><tr><td>Bài báo · GPT-4</td><td class="num" data-label="Base">{{ pct(ref.base) }}</td>
+        <td class="num" data-label="Reflexion">{{ pct(ref.reflexion) }}</td><td class="num" data-label="Thay đổi">{{ delta(ref.reflexion - ref.base) }}</td></tr>
+      {% if paired_humaneval %}
+        {% set n = paired_humaneval.n %}
+        {% set base = paired_humaneval.rows[0] %}
+        {% for row in paired_humaneval.rows[1:] %}<tr>
+          <td>Đồ án · {{ row.label }}</td>
+          <td class="num" data-label="Base">{{ pct(base.humaneval_correct * 100 / n) }}</td>
+          <td class="num" data-label="Reflexion">{{ pct(row.humaneval_correct * 100 / n) }}</td>
+          <td class="num" data-label="Thay đổi">{{ delta((row.humaneval_correct - base.humaneval_correct) * 100 / n) }}</td>
+        </tr>{% endfor %}
+      {% endif %}
+      </tbody></table></div>
+    {% if paired_humaneval %}
+    <p class="finding">Trên {{ paired_humaneval.n }}/{{ paired_humaneval.total }} bài ghép cặp, Base giải đúng {{ base.humaneval_correct }} bài.
+      Nộp lượt cuối giải đúng {{ paired_humaneval.rows[1].humaneval_correct }} bài. Chọn theo điểm test nội bộ giải đúng {{ paired_humaneval.rows[2].humaneval_correct }} bài.</p>
+    {% endif %}
+    <p class="muted">Khác biệt về mô hình, tập bài đã hoàn tất và cách chọn bản nộp giới hạn việc so sánh trực tiếp hai tỷ lệ. <a href="{{ source }}#page=7">Đọc Bảng 1 · NeurIPS 2023 ↗</a></p>
+  </section>
+  <section class="paper report">{% include "paired_results.html" %}
+    {% if paired_humaneval %}
+    <details class="document-panel"><summary>Bài nào được sửa đúng? Bài nào từ đúng thành sai?</summary>
+      <p>So từng đáp án Base với bản được chọn bằng test nội bộ trên cùng mã bài.</p>
+      {% for benchmark, change in paired_humaneval.changes.items() %}
+        <h3>{{ benchmark }}</h3>
+        <p>Sai → đúng ({{ change.gains|length }}) · {{ change.gains|join(", ") or "Không có" }}</p>
+        <p>Đúng → sai ({{ change.losses|length }}) · {{ change.losses|join(", ") or "Không có" }}</p>
+      {% endfor %}
+    </details>
+    {% endif %}
+  </section>
+  {% if collatz %}
+  <section class="paper report">
+    <h2>Một bài thật · Chọn lượt nào để nộp?</h2>
+    <p class="muted">HumanEval/123 yêu cầu lấy các số lẻ trong dãy Collatz. Hai lần chạy đã lưu dùng cùng bộ test nội bộ và cùng các lời giải. Hãy chọn bản nộp trước khi mở điểm chuẩn.</p>
+    <div class="trial-scores">{% for score in collatz.scores %}<div><small>Lượt {{ loop.index }}</small><strong>{{ score.tests_passed }}/{{ score.tests_used }}</strong> test nội bộ đạt</div>{% endfor %}</div>
+    {% for sub in collatz.submissions %}
+    <details class="document-panel"><summary>{{ sub.label }} · mở kết quả</summary>
+      <p>Lượt {{ sub.trial }} · HumanEval {{ "đạt" if sub.original else "trượt" }} · HumanEval+ {{ "đạt" if sub.plus else "trượt" }}.</p>
+      {% if loop.last %}<p>Khi nhiều lượt cùng đạt điểm nội bộ cao nhất, hệ thống lấy lượt sớm nhất.</p>{% endif %}
+      <a href="{{ url_for('api_run_records', run_name=sub.run) }}">Xem nhật ký gốc</a>
+    </details>
+    {% endfor %}
+  </section>
+  {% endif %}
+  <section class="paper report">
+    <h2>HotPotQA · Độ chính xác hỏi đáp</h2>
+    <p class="muted">Bảng 5 báo cáo kết quả trên 100 câu hỏi. CoT (GT) được cấp đoạn bằng chứng. ReAct tự tra cứu trước khi trả lời.</p>
+    <div class="table-wrap"><table class="booktabs"><thead><tr><th>Bài báo · mô hình</th><th class="num">Base</th><th class="num">Reflexion</th><th class="num">Thay đổi</th></tr></thead>
+      <tbody>{% for row in paper.reasoning_table5 %}<tr><td>{{ row.setup }}</td>
+        <td class="num" data-label="Base">{{ pct(row.baseline) }}</td><td class="num" data-label="Reflexion">{{ pct(row.reflexion) }}</td>
+        <td class="num" data-label="Thay đổi">{{ delta(row.reflexion - row.baseline) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if qa_runs %}
+      <h3>Kết quả HotPotQA đã lưu của đồ án</h3>
+      {% for run in qa_runs %}<p>{{ run.model }} · {{ run.strategy }} · {{ run.n }} câu · Exact Match {{ pct(run.exact_match * 100) }}</p>{% endfor %}
+    {% else %}
+      <p class="finding">Đồ án có {{ qa_count }} câu chuẩn để thử. Kho kết quả hiện chưa có lượt đo HotPotQA tổng hợp. Điểm EM và F1 trên màn hình demo thuộc riêng câu vừa chạy.</p>
+    {% endif %}
+    <p class="muted"><a href="{{ source }}#page=12">Đọc Bảng 5 · Phụ lục A ↗</a></p>
+  </section>
+  <section class="paper report">
+    <h2>Khảo sát sâu hơn</h2>
+    <p class="muted">Workbench cho phép duyệt HumanEval và MBPP, bật tắt sinh test hoặc tự phản hồi, xem từng lượt sửa và lọc nhật ký theo kết quả. Mục bộ nhớ đối chiếu FIFO, Smart Memory và Smart Memory có bằng chứng khi có báo cáo đã chạy.</p>
+    <p class="advanced"><a href="{{ url_for('workbench', _anchor='results') }}">Mở công cụ nâng cao và nhật ký chạy →</a></p>
+  </section>
 {% endblock %}

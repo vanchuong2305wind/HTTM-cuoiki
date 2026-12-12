@@ -74,8 +74,10 @@ def build_offline_reasoning_mock(item: Dict, strategy: str, memory_type: str = "
     """Build a deterministic offline mock client for a HotPotQA question."""
     gold = item.get("answer", "unknown")
     paragraphs = item.get("paragraphs", [])
-    first_title = paragraphs[0]["title"] if paragraphs else "Topic"
-    second_title = paragraphs[1]["title"] if len(paragraphs) > 1 else first_title
+    titles = item.get("supporting_titles") or [p["title"] for p in paragraphs] or ["Context"]
+    first_title, second_title = titles[0], titles[-1]
+    second_text = next((p["text"] for p in paragraphs if p["title"] == second_title), "")
+    keyword = next((word for word in second_title.split() if word.casefold() in second_text.casefold()), second_title)
 
     wrong_thought = (
         "Thought: Based on an initial quick reading, I will guess a partial entity.\n"
@@ -111,8 +113,10 @@ def build_offline_reasoning_mock(item: Dict, strategy: str, memory_type: str = "
                 f"Thought 1: Search the first topic.\nAction 1: Search[{first_title}]",
                 "Thought 2: Submit initial guess.\nAction 2: Finish[unknown answer]",
                 reflection,
-                f"Thought 1: Search the second supporting page.\nAction 1: Search[{second_title}]",
-                f"Thought 2: Supporting evidence gives the exact answer.\nAction 2: Finish[{gold}]",
+                f"Action 1: Search[{first_title}]",
+                f"Action 2: Search[{second_title}]",
+                f"Action 3: Lookup[{keyword}]",
+                f"Action 4: Finish[{gold}]",
             ],
             model="offline-mock",
         )

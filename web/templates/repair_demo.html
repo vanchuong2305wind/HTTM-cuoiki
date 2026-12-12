@@ -1,0 +1,14 @@
+{% extends "demo_base.html" %}
+{% block title %}Một ca Reflexion qua ba lượt{% endblock %}
+{% block scripts %}
+  <script id="recording" type="application/json">{{ steps | tojson }}</script>
+  <script src="{{ url_for('static', filename='trace.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+  <h1>Hai lượt trượt, một lượt đạt</h1>
+  <p class="lede">Phát lại nhật ký Groq trên HumanEval/77. Mở từng bước để xem test nào trượt và ghi chú nào được dùng cho lượt kế tiếp.</p>
+  <section class="paper reading" aria-label="{{ question }}">
+    {% include "pipeline.html" %}
+  </section>
+  <p class="advanced"><a href="{{ url_for('programming_demo') }}">Chọn đề HumanEval để chạy mới →</a></p>
+{% endblock %}

@@ -10,6 +10,8 @@ class LLMResponse:
     latency_ms: float = 0.0
     cached: bool = False
     model: str = ""
+    sources: List[Dict[str, str]] = field(default_factory=list)
+    finish_reason: Optional[str] = None
 
 
 @dataclass

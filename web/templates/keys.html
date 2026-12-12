@@ -1,0 +1,38 @@
+{% extends "demo_base.html" %}
+{% block title %}Khóa API Groq{% endblock %}
+{% block content %}
+  <h1>Khóa API Groq</h1>
+  <p class="lede">Thêm khóa một lần để dùng lại khi chạy Groq trong các trang demo.</p>
+  <section class="paper reading">
+    <h2>Thêm khóa</h2>
+    {% set messages = {"added": "Đã lưu khóa.", "duplicate": "Khóa này đã được lưu.", "removed": "Đã xóa khóa."} %}
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% if request.args.get("status") in messages %}<p role="status">{{ messages[request.args["status"]] }}</p>{% endif %}
+    <form method="post" class="fields key-form">
+      <input type="hidden" name="token" value="{{ token }}">
+      <label>Khóa Groq<input type="password" name="api_key" placeholder="gsk_…" maxlength="132" autocomplete="off" required></label>
+      <button type="submit" class="primary" name="action" value="add">Lưu khóa</button>
+    </form>
+  </section>
+  <section class="paper reading">
+    <h2>Khóa đã lưu ({{ keys|length }})</h2>
+    {% if env_configured %}<p class="muted">Máy chủ cũng có khóa từ GROQ_API_KEY.</p>{% endif %}
+    {% if keys %}
+      <ul class="key-list">
+        {% for key_id, suffix in keys %}
+        <li><span>Khóa kết thúc bằng <code>{{ suffix }}</code></span>
+          <form method="post">
+            <input type="hidden" name="token" value="{{ token }}">
+            <input type="hidden" name="key_id" value="{{ key_id }}">
+            <button type="submit" class="secondary" name="action" value="remove" aria-label="Xóa khóa kết thúc bằng {{ suffix }}">Xóa</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="muted">Nếu Groq từ chối khóa hoặc báo giới hạn, demo sẽ thử khóa kế tiếp.</p>
+    {% else %}
+      <p class="muted">Chưa có khóa nào được lưu qua trang này.</p>
+    {% endif %}
+    <p class="metric-help"><a href="{{ url_for('index') }}">Quay về chạy demo →</a></p>
+  </section>
+{% endblock %}

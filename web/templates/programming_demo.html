@@ -1,0 +1,41 @@
+{% extends "demo_base.html" %}
+{% block title %}Chạy đề HumanEval{% endblock %}
+{% block scripts %}
+  <script id="programming-problems" type="application/json">{{ problems | tojson }}</script>
+  <script src="{{ url_for('static', filename='trace.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='programming_demo.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+  <h1>Chạy đề HumanEval</h1>
+  <p class="lede">Chọn một đề trong bộ dữ liệu để Groq sinh mã và sửa qua tối đa 4 lượt. Bản được chọn sẽ được chấm bằng HumanEval và HumanEval+.</p>
+  {% if problems %}
+  <form id="programming-form" class="paper reading">
+    <fieldset id="programming-controls" class="fields">
+      <label>Đề bài
+        <select id="programming-task">
+          {% for key, problem in problems.items() %}
+          <option value="{{ key }}" {% if key == 'HumanEval/77' %}selected{% endif %}>{{ problem.title }} · {{ key }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <p id="programming-description" class="muted"></p>
+      <details><summary>Xem đề gốc tiếng Anh</summary><p id="programming-prompt" class="document"></p></details>
+      <label>Bộ nhớ
+        <select id="programming-memory">
+          {% for key, label in memories.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <small>Tối đa 3 ghi chú. Hai chế độ Smart dùng ngân sách 128 token ước tính mỗi lượt.</small>
+      <div><button id="programming-run" class="primary" type="submit">Chạy Groq thật</button></div>
+    </fieldset>
+    <p id="programming-error" class="error" role="alert" hidden></p>
+  </form>
+  <section id="programming-output" class="paper reading" hidden>
+    <h2 id="programming-heading" tabindex="-1">Các bước chạy</h2>
+    {% include "pipeline.html" %}
+  </section>
+  {% else %}
+  <p>Chưa tìm thấy dữ liệu HumanEval trong dự án.</p>
+  {% endif %}
+  <p class="advanced"><a href="{{ url_for('repair_demo') }}">Phát lại ca HumanEval/77 đã lưu →</a></p>
+{% endblock %}

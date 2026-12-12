@@ -6,6 +6,15 @@ from .smart_memory import SmartEpisodicMemory, estimate_tokens
 from .types import EpisodeResult, EvalResult, TrialRecord
 
 
+def finish_steps(steps):
+    """Consume a pipeline without displaying events and return its normal result."""
+    while True:
+        try:
+            next(steps)
+        except StopIteration as end:
+            return end.value
+
+
 class BaseActor(ABC):
     @abstractmethod
     def act(
@@ -84,6 +93,9 @@ class ReflexionRunner:
         self.use_cross_task_bank = use_cross_task_bank
 
     def run(self, task_id: str, task: Any) -> EpisodeResult:
+        return finish_steps(self.run_steps(task_id, task))
+
+    def run_steps(self, task_id: str, task: Any, act_steps=None, *, report_progress=False):
         evidence = self.memory_type == "evidence"
         use_smart = self.memory_type in ("smart", "evidence")
         fifo_mem = EpisodicMemory(capacity=self.memory_capacity)
@@ -124,16 +136,26 @@ class ReflexionRunner:
                     "dedup_skipped": 0,
                 }
 
-            trajectory, output, p_tok, c_tok, lat_ms = self.actor.act(
-                task=task,
-                memory=mem_snapshot,
-                prev_trial=prev_trial,
-            )
+            if prev_trial is not None:
+                yield {"kind": "memory", "trial": t + 1, "notes": mem_snapshot,
+                       "memory_type": self.memory_type, "previous_answer": prev_trial.output}
+            if report_progress:
+                yield {"kind": "progress", "phase": "solution", "trial": t + 1}
+            if act_steps is None:
+                prediction = self.actor.act(task=task, memory=mem_snapshot, prev_trial=prev_trial)
+            else:
+                prediction = yield from act_steps(task, mem_snapshot, prev_trial)
+            trajectory, output, p_tok, c_tok, lat_ms = prediction
+            yield {"kind": "answer", "trial": t + 1, "answer": output}
+            if report_progress:
+                yield {"kind": "progress", "phase": "test_grade", "trial": t + 1}
             eval_res = self.evaluator.evaluate(task=task, trajectory=trajectory, output=output)
             if evidence and prev_trial is not None:
                 eval_res.details["memory_evidence"] = smart_mem.observe_repair(
                     prev_trial.eval_result.details.get("per_test", []), eval_res.details.get("per_test", [])
                 )
+            yield {"kind": "grade", "trial": t + 1, "answer": output,
+                   "passed": eval_res.passed, "details": eval_res.details, "feedback": eval_res.feedback}
 
             trial_passed = eval_res.passed
             reached_threshold = (
@@ -184,6 +206,8 @@ class ReflexionRunner:
                 stop_reason = "max_trials"
 
             if (not trial_passed) and (not should_stop) and self.use_self_reflection and self.reflector is not None:
+                if report_progress:
+                    yield {"kind": "progress", "phase": "reflection", "trial": t + 1}
                 ref_text, ref_p_tok, ref_c_tok, ref_lat = self.reflector.reflect(
                     task=task,
                     trajectory=trajectory,
@@ -203,6 +227,7 @@ class ReflexionRunner:
                     )
                 else:
                     fifo_mem.add(ref_text)
+                yield {"kind": "reflection", "trial": t + 1, "text": ref_text}
 
             trial_p = p_tok + ref_p_tok
             trial_c = c_tok + ref_c_tok

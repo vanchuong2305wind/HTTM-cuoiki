@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Optional, Tuple
 
-from src.core.reflexion import BaseActor, BaseEvaluator, BaseReflector, ReflexionRunner
+from src.core.reflexion import BaseActor, BaseEvaluator, BaseReflector, ReflexionRunner, finish_steps
 from src.core.types import EvalResult, TrialRecord
 from src.llm.client import BaseLLMClient
 from src.programming.humanevalplus import grade_plus, load_plus_tests
@@ -187,14 +187,21 @@ class ProgrammingExperimentRunner:
         return tests, resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
 
     def solve(self, problem: Dict[str, Any]) -> Dict[str, Any]:
+        return finish_steps(self.solve_steps(problem))
+
+    def solve_steps(self, problem: Dict[str, Any], *, report_progress=False):
         task = {key: problem[key] for key in ("prompt", "entry_point")}
         test_p_tok = test_c_tok = 0
         test_lat = 0.0
         gen_tests: List[str] = []
 
         if self.use_test_generation:
+            if report_progress:
+                yield {"kind": "progress", "phase": "test_pack"}
             gen_tests, test_p_tok, test_c_tok, test_lat = self.generate_tests(problem)
         task["generated_tests"] = gen_tests
+        if self.use_test_generation:
+            yield {"kind": "test_pack", "tests": gen_tests}
 
         actor = CodeActor(
             llm=self.llm,
@@ -229,7 +236,7 @@ class ProgrammingExperimentRunner:
             memory_bank_path=self.memory_bank_path,
             use_cross_task_bank=self.use_cross_task_bank,
         )
-        ep = runner.run(task_id=problem["task_id"], task=task)
+        ep = yield from runner.run_steps(task_id=problem["task_id"], task=task, report_progress=report_progress)
 
         last_trial = ep.trials[-1] if ep.trials else None
         evaluated_trials = (trial for trial in ep.trials if trial.eval_result.details.get("per_test"))
@@ -238,6 +245,10 @@ class ProgrammingExperimentRunner:
         final_code = selected_trial.output if selected_trial is not None else ep.final_output
         final_eval = selected_trial.eval_result if selected_trial is not None else None
         internal_passed = final_eval.passed if final_eval and final_eval.details.get("per_test") else None
+        yield {"kind": "submission", "trial": selected_trial.trial + 1 if selected_trial is not None else None,
+               "scored": bool(final_eval and final_eval.details.get("per_test"))}
+        if report_progress:
+            yield {"kind": "progress", "phase": "standard"}
         # Select the submission before running the official benchmarks.
         gt_passed, gt_error = run_ground_truth(final_code, problem, timeout=5.0)
 
@@ -263,6 +274,8 @@ class ProgrammingExperimentRunner:
             "trials": [tr.to_dict() for tr in ep.trials],
         }
         if problem.get("benchmark") == "humaneval" and problem["task_id"] in load_plus_tests():
+            if report_progress:
+                yield {"kind": "progress", "phase": "plus"}
             result["plus_passed"], result["plus_error"] = grade_plus(
                 final_code, problem["task_id"], problem["entry_point"]
             )

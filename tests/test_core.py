@@ -128,6 +128,22 @@ class TestCoreReflexion(unittest.TestCase):
         self.assertEqual(reflector.count, 0)
         self.assertEqual(actor.seen_memories, [[], []])
 
+    def test_llm_client_switches_to_fallback_after_key_limit(self):
+        client = OpenAICompatClient(model="test-model", api_key="primary", cache_path=None,
+                                    fallback_api_keys=["backup"])
+        auth_headers = []
+
+        def fake_post(url, headers, payload):
+            auth_headers.append(headers["Authorization"])
+            if headers["Authorization"] == "Bearer primary":
+                return _StubHTTPResponse(429, {})
+            return _StubHTTPResponse(200, {"choices": [{"message": {"content": "hello"}}]})
+
+        client._post = fake_post
+        self.assertEqual(client.chat([]).content, "hello")
+        self.assertEqual(client.chat([]).content, "hello")
+        self.assertEqual(auth_headers, ["Bearer primary", "Bearer backup", "Bearer backup"])
+
     def test_llm_client_disk_cache_and_token_accounting(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             cache_file = str(Path(tmpdir) / "cache.sqlite")

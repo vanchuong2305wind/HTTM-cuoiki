@@ -2,11 +2,14 @@
 {% block title %}Hỏi đáp theo tài liệu{% endblock %}
 {% block scripts %}
   <script type="application/json" id="context-samples">{{ samples | tojson }}</script>
+  <script src="{{ url_for('static', filename='trace.js') }}" defer></script>
   <script src="{{ url_for('static', filename='context.js') }}" defer></script>
 {% endblock %}
 {% block content %}
-  <h1>Hỏi đáp theo tài liệu</h1>
-  <p class="lede">Theo dõi cách Reflexion dùng ghi chú từ lượt trước để trả lời lại cùng một câu hỏi.</p>
+  <h1>Đọc lại tài liệu, sửa câu trả lời</h1>
+  <p class="lede">Chọn một tình huống và thử tự trả lời. Sau đó xem tác nhân sai ở chi tiết nào và ghi chú gì cho lần đọc tiếp theo.</p>
+  <p class="advanced"><a href="{{ url_for('programming_demo') }}">Chạy đề từ bộ dữ liệu HumanEval →</a></p>
+  <p class="advanced"><a href="{{ url_for('repair_demo') }}">Xem lượt chạy đã ghi qua hai vòng sửa →</a></p>
 
   <form id="context-form" class="paper">
     <fieldset id="controls">
@@ -25,20 +28,16 @@
         <h3>Ngữ cảnh</h3>
         <p class="document" id="sample-document"></p>
         <small id="source-name"></small> <a id="source-link" target="_blank" rel="noopener noreferrer" hidden>Mở nguồn ↗</a>
-        <p class="gold">Đáp án chuẩn <strong id="sample-reference"></strong></p>
       </article>
       <div id="editor" class="reading fields" hidden>
-        <label>Ngữ cảnh<textarea id="document" rows="4" required></textarea></label>
         <label>Câu hỏi<textarea id="question" rows="2" required></textarea></label>
-        <label>Đáp án chuẩn (tùy chọn)<input id="reference"></label>
-        <small>Bỏ trống đáp án để nhận một câu trả lời chưa chấm điểm.</small>
-        <details><summary>Cấu hình API Groq</summary>
-          <label>Khóa API<input id="groq-key" type="password" autocomplete="off" placeholder="Để trống nếu máy chủ đã có khóa"></label>
-        </details>
+        <label>Ngữ cảnh (tùy chọn)<textarea id="document" rows="3" placeholder="Dán tài liệu nếu muốn mô hình trả lời theo nội dung này."></textarea></label>
+        <small>Để trống ngữ cảnh để demo tự tìm nguồn trên web.</small>
+        <small><a href="{{ url_for('manage_keys') }}">Quản lý khóa Groq</a></small>
       </div>
       <footer class="actions">
         <span id="mode-info"></span>
-        <button type="button" id="edit-sample" class="text-button">Thử với LLM thật</button>
+        <button type="submit" id="live-sample" class="secondary">Chạy Groq thật</button>
         <button type="submit" id="run-button" class="primary">Chạy mô phỏng →</button>
       </footer>
     </fieldset>
@@ -49,13 +48,11 @@
   <section id="output" class="paper" hidden aria-labelledby="output-title">
     <div class="output-header">
       <button id="back" type="button" class="text-button">← Quay lại đề bài</button>
-      <span id="run-mode"></span>
     </div>
     <div class="reading">
       <h2 id="output-title" tabindex="-1"></h2>
-      <p class="gold" id="comparison"></p>
-      <ol id="trace" aria-label="Các lượt trả lời"></ol>
-      <details id="evidence" hidden><summary>Đoạn tài liệu dùng để đối chiếu</summary><blockquote id="evidence-text"></blockquote></details>
+      {% include "pipeline.html" %}
     </div>
+    <footer class="actions"><a href="{{ url_for('hotpot_demo') }}">Thử cùng cách làm trên HotPotQA →</a></footer>
   </section>
 {% endblock %}

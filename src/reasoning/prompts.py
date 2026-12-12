@@ -59,13 +59,25 @@ def build_cot_messages(
     context: Optional[str] = None,
     reflections: Optional[List[str]] = None,
     prev_trajectory: Optional[str] = None,
+    direct_answer: bool = False,
 ) -> List[Dict[str, str]]:
     system = (
         "You are a concise multi-hop question-answering assistant. "
         "Reason step by step, then conclude with `Action: Finish[<short exact answer>]`. "
         "Keep the final answer brief (a name, date, phrase, or yes/no) without extra explanation inside Finish[]."
     )
-    sections = [COT_FEW_SHOT]
+    if direct_answer:
+        system = (
+            "Answer in the language of the question. Return only the complete user-facing answer. "
+            "For a how-to question, give the steps needed to apply the method. Include code only if requested. "
+            "For an exact test on arbitrary integers, use integer operations such as comparing integer powers "
+            "or binary search. Avoid computing an approximate root and rounding it to test whether an integer is a perfect power. "
+            "When given a document, use it as the source of facts. You may calculate or logically derive "
+            "a conclusion from its rules and definitions. State the relevant rule and the derivation briefly. "
+            "If the facts needed for the answer are absent and cannot be derived, answer 'Chưa đủ thông tin' "
+            "for a Vietnamese question or 'Insufficient information' for an English question."
+        )
+    sections = [] if direct_answer else [COT_FEW_SHOT]
     if context:
         sections.append(f"Context:\n{context}")
     if prev_trajectory:
@@ -75,7 +87,9 @@ def build_cot_messages(
         sections.append(
             "Reflections from previous failed attempts (use these to correct your reasoning):\n" + ref_text
         )
-    sections.append(f"Question: {question}\nRespond with `Thought: ...` followed by `Action: Finish[answer]`.")
+    sections.append(f"Question: {question}")
+    if not direct_answer:
+        sections[-1] += "\nRespond with `Thought: ...` followed by `Action: Finish[answer]`."
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": "\n\n".join(sections)},
@@ -118,6 +132,7 @@ def build_reasoning_reflection_messages(
     memory: List[str],
     context: Optional[str] = None,
     structured: bool = False,
+    review_feedback: Optional[str] = None,
 ) -> List[Dict[str, str]]:
     system = (
         "You are an advanced reasoning agent analyzing why a previous question-answering attempt failed. "
@@ -130,9 +145,16 @@ def build_reasoning_reflection_messages(
     if memory:
         sections.append("Prior reflections:\n" + "\n".join(f"- {m}" for m in memory))
 
+    status = "Status: INCORRECT"
+    trial_header = "Current Failed Trial"
+    if review_feedback is not None:
+        status = f"Review feedback (no reference answer): {review_feedback}"
+        trial_header = "Current Trial"
+        system += " Write the reflection in the language of the question and base it on the actual feedback."
+
     if structured:
         prompt_tail = (
-            f"Current Failed Trial:\nQuestion: {question}\n{trajectory_text}\nStatus: INCORRECT\n"
+            f"{trial_header}:\nQuestion: {question}\n{trajectory_text}\n{status}\n"
             "Respond strictly in 3 concise lines:\n"
             "ErrorType: <search_query | entity_mismatch | reasoning_hop | answer_format>\n"
             "Cause: <one concise sentence identifying the mistake>\n"
@@ -140,7 +162,7 @@ def build_reasoning_reflection_messages(
         )
     else:
         prompt_tail = (
-            f"Current Failed Trial:\nQuestion: {question}\n{trajectory_text}\nStatus: INCORRECT\n"
+            f"{trial_header}:\nQuestion: {question}\n{trajectory_text}\n{status}\n"
             "Write your concise Reflection:"
         )
     sections.append(prompt_tail)

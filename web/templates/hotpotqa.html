@@ -1,0 +1,58 @@
+{% extends "demo_base.html" %}
+{% block title %}Hỏi đáp trên HotPotQA{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='trace.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='hotpotqa.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+  <h1>Tra cứu cùng HotPotQA</h1>
+  <p class="lede">Một câu hỏi có thể cần hai đoạn bằng chứng. Thử cho tác nhân đọc sẵn tài liệu hoặc tự tìm từng trang trong kho cục bộ.</p>
+  {% if item %}
+  <section class="paper">
+    <form class="picker fields" action="{{ url_for('hotpot_demo') }}">
+      <label for="task">Chọn trong {{ questions|length }} câu hỏi chuẩn · HotPotQA validation, seed 42</label>
+      <div class="inline-controls"><select id="task" name="task">
+        {% for q in questions %}<option value="{{ q.task_id }}" {% if q.task_id == item.task_id %}selected{% endif %}>{{ q.task_id }} · {{ q.question }}</option>{% endfor %}
+      </select><button class="secondary" type="submit">Mở câu hỏi</button></div>
+    </form>
+    <article class="reading">
+      <small>{{ item.task_id }} · {{ item.type }} · {{ item.level }}</small>
+      <h2 lang="en">{{ item.question }}</h2>
+      <details class="document-panel"><summary>Đọc các đoạn bằng chứng chuẩn ({{ item.supporting_titles|length }})</summary>
+        <p class="document" lang="en">{{ item.gt_context }}</p>
+      </details>
+      <details class="document-panel"><summary>Xem đáp án đối chiếu</summary><p lang="en">{{ item.answer }}</p></details>
+    </article>
+    <form id="qa-form" data-task="{{ item.task_id }}">
+      <fieldset id="qa-controls" class="reading settings">
+        <legend class="sr-only">Điều kiện thử nghiệm</legend>
+        <div class="control-grid">
+          <label>Cách trả lời<select id="strategy">
+            <option value="cot_gt_reflexion">Đọc và tự sửa · Reflexion</option>
+            <option value="cot_gt_only">Đọc một lượt · Base</option>
+            <option value="cot_gt_epm">Đọc lại lịch sử · EPM</option>
+            <option value="cot_gt_epm_reflexion">Dùng lịch sử và ghi chú · EPM + Reflexion</option>
+            <option value="react_only">Tra cứu một lượt · ReAct</option>
+            <option value="react_reflexion">Tra cứu và tự sửa · ReAct + Reflexion</option>
+          </select></label>
+          <label>Nguồn phản hồi<select id="provider"><option value="mock">Mô phỏng ngoại tuyến</option><option value="live">Groq · GPT-OSS 20B</option></select></label>
+        </div>
+        <p id="strategy-info" class="muted"></p>
+        <label id="memory-option">Bộ nhớ ghi chú<select id="memory">
+          <option value="fifo">FIFO · giữ các ghi chú gần nhất</option>
+          <option value="smart">Smart Memory · chọn ghi chú trong 128 token ước tính</option>
+        </select></label>
+        <small id="key-option" hidden><a href="{{ url_for('manage_keys') }}">Quản lý khóa Groq</a></small>
+        <p id="provider-info" class="muted"></p>
+        <button class="primary" id="qa-run" type="submit">Chạy mô phỏng →</button>
+      </fieldset>
+    </form>
+    <p class="error" id="qa-error" role="alert" hidden></p>
+  </section>
+  <section id="qa-result" class="paper reading" hidden>
+    <h2 id="qa-heading" tabindex="-1">Các bước xử lý câu hỏi</h2>
+    {% include "pipeline.html" %}
+    <a href="{{ url_for('results_page') }}">Đối chiếu với kết quả thực nghiệm →</a>
+  </section>
+  {% else %}<p>Chưa tìm thấy tệp dữ liệu HotPotQA.</p>{% endif %}
+{% endblock %}

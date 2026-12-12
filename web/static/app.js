@@ -92,7 +92,7 @@ function updateProfileHint() {
     hint.textContent = "";
     return;
   }
-  const status = p.key_configured ? "env key: OK" : `chưa đặt ${p.api_key_env}`;
+  const status = p.key_configured ? "khóa máy chủ đã cấu hình" : `chưa đặt ${p.api_key_env}`;
   hint.textContent = `${p.base_url} (${status})`;
 }
 
@@ -811,7 +811,7 @@ async function loadSavedRuns() {
       const mem = r.memory_type || "fifo";
       const eff = r.acc_per_1k_tokens != null ? `${r.acc_per_1k_tokens}` : "—";
       return `
-        <tr class="clickable" data-run="${esc(r.run_name)}">
+        <tr class="clickable" data-run="${esc(r.run_path)}">
           <td class="mono">${esc(r.run_name)}</td>
           <td>${esc(r.benchmark)}</td>
           <td class="mono">${esc(r.mode || r.strategy)}</td>
