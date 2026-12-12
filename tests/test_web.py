@@ -2,8 +2,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from web.app import create_app
+from src.llm.mock_client import MockLLMClient
+from web.app import PAIRED_HUMANEVAL_RUN, create_app
 
 
 class TestWebWorkbench(unittest.TestCase):
@@ -90,6 +92,65 @@ class TestWebWorkbench(unittest.TestCase):
 
         item = self.client.get("/api/datasets/humaneval/HumanEval/0").get_json()
         self.assertEqual(item["entry_point"], "has_close_elements")
+
+    def test_context_demo_sample_exposes_repair_trace(self):
+        response = self.client.post("/api/context-demo", json={"sample_id": "library"})
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertTrue(data["offline_mock"])
+        first, second = data["trials"]
+        self.assertEqual((first["answer"], first["passed"]), ("20:00", False))
+        self.assertEqual((second["answer"], second["passed"]), ("22:00", True))
+        self.assertEqual((first["exact_match"], first["f1"]), (False, 0.0))
+        self.assertEqual((second["exact_match"], second["f1"]), (True, 1.0))
+        self.assertIn(first["reflection"], second["memory_used"])
+        self.assertIn("22:00", data["evidence"])
+
+    def test_custom_context_without_reference_answers_once_without_grading(self):
+        model = MockLLMClient(["Finish[18:30]"])
+        with patch("web.app.OpenAICompatClient", return_value=model):
+            response = self.client.post("/api/context-demo", json={
+                "question": "Cửa hàng đóng cửa mấy giờ?",
+                "context": "Cửa hàng đóng cửa lúc 18:30.",
+                "api_key": "test",
+            })
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertFalse(data["offline_mock"])
+        self.assertEqual(len(model.calls), 1)
+        self.assertEqual(len(data["trials"]), 1)
+        self.assertEqual(data["trials"][0]["answer"], "18:30")
+        self.assertIsNone(data["trials"][0]["passed"])
+        self.assertIsNone(data["trials"][0]["f1"])
+        self.assertIn("18:30", model.calls[0][-1]["content"])
+
+    def test_workbench_reads_paired_scores_from_records(self):
+        run = self.runs_dir / PAIRED_HUMANEVAL_RUN
+        run.mkdir()
+        (run / "settings.json").write_text(json.dumps({"n": 164, "model": "demo-model"}), encoding="utf-8")
+        report = {
+            "n": 2,
+            "total_available": 164,
+            "paired_records": [
+                {"task_id": "HumanEval/0", "base": [True, True], "reflexion_last": [True, False],
+                 "reflexion_selected": [True, True], "base_tokens": 100, "reflexion_tokens": 900},
+                {"task_id": "HumanEval/1", "base": [False, False], "reflexion_last": [False, False],
+                 "reflexion_selected": [True, False], "base_tokens": 200, "reflexion_tokens": 1100},
+            ],
+        }
+        path = run / "comparison_partial.json"
+        path.write_text(json.dumps(report), encoding="utf-8")
+        page = self.client.get("/workbench")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("2/164", page.text)
+        self.assertIn("2/2 · 100,0%", page.text)
+        self.assertIn("1 000,0", page.text)
+        with self.client.get("/api/paired-humaneval") as response:
+            self.assertEqual(response.get_json(), report)
+
+        report["n"] = 3
+        path.write_text(json.dumps(report), encoding="utf-8")
+        self.assertNotIn('id="paired-humaneval"', self.client.get("/workbench").text)
 
     def test_offline_mock_run_programming_and_reasoning(self):
         resp_prog = self.client.post(

@@ -78,6 +78,9 @@ async function init() {
   updateProfileHint();
   renderPaperReferenceTables();
   syncModeControls();
+  if (window.location.hash === "#results") {
+    document.querySelector('.nav-tab[data-tab="results"]').click();
+  }
   await loadTaskList();
 }
 

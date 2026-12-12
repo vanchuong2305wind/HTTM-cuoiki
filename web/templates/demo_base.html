@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Reflexion Workbench</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='context.css') }}">
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <header class="mast"><div class="mast-inner">
+    <a class="wordmark" href="{{ url_for('index') }}"><span aria-hidden="true">R</span>Reflexion</a>
+    <nav aria-label="Điều hướng chính">
+      <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Hỏi đáp</a>
+      <a href="{{ url_for('results_page') }}" {% if request.endpoint == 'results_page' %}aria-current="page"{% endif %}>Thực nghiệm</a>
+    </nav>
+  </div></header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

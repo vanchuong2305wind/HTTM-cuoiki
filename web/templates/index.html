@@ -23,7 +23,7 @@
         <div class="seal-stamp" aria-hidden="true"><span>R</span></div>
         <div class="brand-text">
           <div class="brand-line">
-            <span class="brand-title">Reflexion Workbench</span>
+            <a class="brand-title" href="{{ url_for('index') }}">← Demo hỏi đáp</a>
           </div>
           <span class="brand-sub">Verbal Reinforcement Learning &middot; Shinn et al. (NeurIPS 2023) &middot; HumanEval+ v0.1.10</span>
         </div>
@@ -369,6 +369,9 @@
 
     <!-- TAB 2: RESULTS & PAPER COMPARISON -->
     <section id="tab-results" class="tab-panel">
+      {% include "paired_results.html" %}
+      <div class="divider"></div>
+
       <!-- Dedicated HumanEval+ Memory Experiment Report (from scripts/run_memory_experiment.py) -->
       <div id="memory-report-section" class="hidden">
         <div class="section-header-row">

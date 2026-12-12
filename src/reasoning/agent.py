@@ -61,7 +61,8 @@ class CoTActor(BaseActor):
         )
         resp = self.llm.chat(messages, temperature=self.temperature, max_tokens=self.max_tokens)
         action_type, arg = parse_react_action(resp.content)
-        answer = arg if action_type == "Finish" else resp.content.strip().splitlines()[-1].strip()
+        lines = resp.content.strip().splitlines()
+        answer = arg if action_type == "Finish" else (lines[-1].strip() if lines else "")
         return resp.content.strip(), answer, resp.prompt_tokens, resp.completion_tokens, resp.latency_ms
 
 

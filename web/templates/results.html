@@ -1,0 +1,8 @@
+{% extends "demo_base.html" %}
+{% block title %}Kết quả thực nghiệm{% endblock %}
+{% block content %}
+  <h1>Kết quả thực nghiệm</h1>
+  <p class="lede">So sánh các cách nộp lời giải lập trình trên cùng tập bài HumanEval.</p>
+  <section class="paper report">{% include "paired_results.html" %}</section>
+  <p class="advanced"><a href="{{ url_for('workbench', _anchor='results') }}">Mở công cụ nâng cao và nhật ký chạy →</a></p>
+{% endblock %}

@@ -1,0 +1,39 @@
+{
+  "source": "comparison_partial.json",
+  "source_sha256": "c9bb22a5b35d3b82c604e016314465b5f44e57e84280831ea053521c7b83180b",
+  "n": 96,
+  "humaneval_mismatches": 0,
+  "humanevalplus_unstable_ids": ["HumanEval/39"],
+  "humanevalplus_timeout_seconds": 15,
+  "outcome_order": ["humaneval", "humanevalplus"],
+  "regrades": [
+    {
+      "run": 1,
+      "scores": {
+        "base": [93, 87],
+        "reflexion_last": [93, 82],
+        "reflexion_selected": [94, 83]
+      },
+      "differences_from_log": [
+        {"task_id": "HumanEval/39", "arm": "reflexion_last", "log": [true, true], "regrade": [true, false]},
+        {"task_id": "HumanEval/39", "arm": "reflexion_selected", "log": [true, true], "regrade": [true, false]}
+      ]
+    },
+    {
+      "run": 2,
+      "scores": {
+        "base": [93, 88],
+        "reflexion_last": [93, 83],
+        "reflexion_selected": [94, 84]
+      },
+      "differences_from_log": [
+        {"task_id": "HumanEval/39", "arm": "base", "log": [true, false], "regrade": [true, true]}
+      ]
+    }
+  ],
+  "isolated_humanevalplus_rechecks_for_selected_code": [
+    {"passed": true, "elapsed_seconds": 9.854},
+    {"passed": true, "elapsed_seconds": 10.044},
+    {"passed": true, "elapsed_seconds": 10.254}
+  ]
+}

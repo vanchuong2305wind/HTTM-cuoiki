@@ -1,0 +1,50 @@
+      <div class="section-header-row">
+        <div>
+          <h2>Kết quả ghép cặp Base và Reflexion</h2>
+          {% if paired_humaneval %}
+          <p class="muted">{{ paired_humaneval.n }}/{{ paired_humaneval.total }} bài HumanEval đã hoàn tất · {{ paired_humaneval.model }}</p>
+          {% endif %}
+        </div>
+        {% if paired_humaneval %}
+        <a class="btn btn-secondary" href="{{ url_for('api_paired_humaneval') }}">Mở dữ liệu từng bài</a>
+        {% endif %}
+      </div>
+      {% if paired_humaneval %}
+      <div class="frame table-frame" id="paired-humaneval">
+        <div class="table-wrap">
+          <table class="booktabs">
+            <thead>
+              <tr>
+                <th scope="col">Cách nộp</th>
+                <th scope="col" class="num">HumanEval</th>
+                <th scope="col" class="num">HumanEval+</th>
+                <th scope="col" class="num">Token trung bình/bài</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in paired_humaneval.rows %}
+              <tr>
+                <td>{{ row.label }}</td>
+                <td class="num" data-label="HumanEval">{{ row.humaneval_correct }}/{{ paired_humaneval.n }} · {{ "%.1f"|format(row.humaneval_correct * 100 / paired_humaneval.n)|replace(".", ",") }}%</td>
+                <td class="num" data-label="HumanEval+">{{ row.humanevalplus_correct }}/{{ paired_humaneval.n }} · {{ "%.1f"|format(row.humanevalplus_correct * 100 / paired_humaneval.n)|replace(".", ",") }}%</td>
+                <td class="num" data-label="Token/bài">{{ "{:,.1f}".format(row.avg_tokens)|replace(",", " ")|replace(".", ",") }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="muted">
+        Base được chấm từ mã ở lượt đầu của cùng bài. Hai hàng Reflexion dùng chung các bản mã và số token, khác ở cách chọn bản nộp.
+        HumanEval+ chạy cục bộ với giới hạn 15 giây mỗi bài. Các mẫu hỏi đáp là mô phỏng có nhãn riêng.
+      </p>
+      {% if paired_humaneval.audit %}
+      <p class="muted" id="paired-audit">
+        Hai lần chấm lại khớp toàn bộ điểm HumanEval. HumanEval+ dao động ở {{ paired_humaneval.audit.humanevalplus_unstable_ids | join(", ") }}.
+        Bảng hiển thị số liệu từ log gốc.
+        <a href="{{ url_for('api_paired_humaneval_audit') }}">Xem đối chiếu hai lần chấm lại</a>.
+      </p>
+      {% endif %}
+      {% else %}
+      <p class="muted">Chưa có dữ liệu ghép cặp hợp lệ cho lượt HumanEval này.</p>
+      {% endif %}

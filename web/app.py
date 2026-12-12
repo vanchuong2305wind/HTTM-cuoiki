@@ -1,5 +1,6 @@
 """Minimalist local Flask web workbench for Reflexion experiments and trace inspection."""
 
+import hashlib
 import json
 import os
 import sys
@@ -15,7 +16,8 @@ if str(ROOT_DIR) not in sys.path:
 
 from src.llm.client import OpenAICompatClient
 from src.programming.agent import ProgrammingExperimentRunner
-from src.reasoning.agent import ReasoningExperimentRunner
+from src.reasoning.agent import CoTActor, ReasoningExperimentRunner
+from web.context_samples import CONTEXT_SAMPLES, build_context_sample_mock
 from web.offline_mock import build_offline_programming_mock, build_offline_reasoning_mock
 
 
@@ -24,6 +26,8 @@ DATASET_FILES = {
     "mbpp": ROOT_DIR / "data" / "processed" / "mbpp_test.jsonl",
     "hotpotqa": ROOT_DIR / "data" / "processed" / "hotpotqa_100.jsonl",
 }
+
+PAIRED_HUMANEVAL_RUN = "groq_gpt_oss20b_low_humaneval164_20261211_122345"
 
 PAPER_REFERENCE = {
     "programming_table1_table2": [
@@ -77,6 +81,49 @@ def _load_model_profiles() -> Dict[str, Dict[str, Any]]:
     return data.get("profiles", {})
 
 
+def _load_paired_humaneval(runs_root: Path):
+    run = runs_root / PAIRED_HUMANEVAL_RUN
+    try:
+        report_bytes = (run / "comparison_partial.json").read_bytes()
+        report = json.loads(report_bytes)
+        settings = json.loads((run / "settings.json").read_text(encoding="utf-8"))
+        model = settings["model"]
+        pairs = report["paired_records"]
+        ids = {pair["task_id"] for pair in pairs}
+        n = len(pairs)
+        total = report["total_available"]
+        if not n or n != report["n"] or len(ids) != n or settings["n"] != total or n > total:
+            return None
+
+        rows = []
+        for arm, label, token_field in (
+            ("base", "Base, nộp mã đầu tiên", "base_tokens"),
+            ("reflexion_last", "Reflexion FIFO, nộp bản cuối", "reflexion_tokens"),
+            ("reflexion_selected", "Reflexion FIFO, chọn theo điểm test nội bộ", "reflexion_tokens"),
+        ):
+            outcomes = [pair[arm] for pair in pairs]
+            if any(len(outcome) != 2 or not all(isinstance(x, bool) for x in outcome) for outcome in outcomes):
+                return None
+            humaneval, plus = (sum(outcome[index] for outcome in outcomes) for index in (0, 1))
+            rows.append({
+                "label": label,
+                "humaneval_correct": humaneval,
+                "humanevalplus_correct": plus,
+                "avg_tokens": sum(pair[token_field] for pair in pairs) / n,
+            })
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+    audit = None
+    try:
+        saved_audit = json.loads((run / "comparison_audit.json").read_text(encoding="utf-8"))
+        if saved_audit.get("n") == n and saved_audit.get("source_sha256") == hashlib.sha256(report_bytes).hexdigest():
+            audit = saved_audit
+    except (OSError, ValueError, AttributeError):
+        pass
+    return {"n": n, "total": total, "model": model, "rows": rows, "audit": audit}
+
+
 def create_app(
     runs_dir: Path = None,
     figures_dir: Path = None,
@@ -95,7 +142,23 @@ def create_app(
 
     @app.route("/")
     def index():
-        return render_template("index.html")
+        return render_template("context.html", samples=CONTEXT_SAMPLES)
+
+    @app.route("/results")
+    def results_page():
+        return render_template("results.html", paired_humaneval=_load_paired_humaneval(runs_root))
+
+    @app.route("/workbench")
+    def workbench():
+        return render_template("index.html", paired_humaneval=_load_paired_humaneval(runs_root))
+
+    @app.route("/api/paired-humaneval")
+    def api_paired_humaneval():
+        return send_from_directory(runs_root / PAIRED_HUMANEVAL_RUN, "comparison_partial.json")
+
+    @app.route("/api/paired-humaneval/audit")
+    def api_paired_humaneval_audit():
+        return send_from_directory(runs_root / PAIRED_HUMANEVAL_RUN, "comparison_audit.json")
 
     @app.route("/api/config")
     def api_config():
@@ -200,6 +263,76 @@ def create_app(
             cache_path=str(ROOT_DIR / "results" / "cache" / "llm_cache.sqlite"),
             reasoning_effort=spec.get("reasoning_effort") if model_name == spec["model"] else None,
         )
+
+    @app.route("/api/context-demo", methods=["POST"])
+    def api_context_demo():
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Yêu cầu phải là một đối tượng JSON."}), 400
+        sample_id = payload.get("sample_id")
+        sample = CONTEXT_SAMPLES.get(sample_id) if isinstance(sample_id, str) else None
+        if sample_id is not None and sample is None:
+            return jsonify({"error": "Không tìm thấy ví dụ đã chọn."}), 400
+
+        fields = sample if sample is not None else payload
+        question, context, answer = (fields.get(key, "") for key in ("question", "context", "answer"))
+        if not all(isinstance(value, str) for value in (question, context, answer)):
+            return jsonify({"error": "Câu hỏi, tài liệu và đáp án cần ở dạng văn bản."}), 400
+        question, context, answer = question.strip(), context.strip(), answer.strip()
+        if not question or not context:
+            return jsonify({"error": "Nhập cả câu hỏi và tài liệu trước khi chạy."}), 400
+
+        task = {
+            "task_id": "ContextDemo",
+            "question": (
+                f"{question}\nChỉ dùng thông tin trong tài liệu đã cho. "
+                "Nếu tài liệu thiếu căn cứ, trả lời Chưa đủ thông tin."
+            ),
+            "gt_context": context,
+            "answer": answer,
+        }
+        try:
+            if sample is None:
+                profile = payload.get("profile", "groq_gpt_oss20b")
+                api_key = payload.get("api_key", "")
+                if not isinstance(profile, str) or not isinstance(api_key, str):
+                    return jsonify({"error": "Cấu hình mô hình không hợp lệ."}), 400
+                llm = _build_client({"profile": profile, "api_key": api_key})
+            else:
+                llm = build_context_sample_mock(sample)
+
+            if not answer:
+                _, prediction, _, _, _ = CoTActor(llm=llm, use_gt_context=True).act(task, memory=[])
+                trials = [{
+                    "answer": prediction, "passed": None, "exact_match": None, "f1": None,
+                    "reflection": None, "memory_used": [],
+                }]
+            else:
+                runner = ReasoningExperimentRunner(llm=llm, strategy="cot_gt_reflexion", max_trials=3)
+                result = runner.solve(task)
+                trials = [
+                    {
+                        "answer": trial["output"],
+                        "passed": trial["eval_result"]["passed"],
+                        "exact_match": trial["eval_result"]["details"]["exact_match"],
+                        "f1": trial["eval_result"]["details"]["f1"],
+                        "reflection": trial["reflection"],
+                        "memory_used": trial["memory_used"],
+                    }
+                    for trial in result["trials"]
+                ]
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except RuntimeError:
+            return jsonify({"error": "API mô hình không trả được kết quả. Hãy kiểm tra khóa hoặc thử lại."}), 502
+
+        return jsonify({
+            "model": llm.model,
+            "offline_mock": sample is not None,
+            "reference": answer,
+            "trials": trials,
+            "evidence": sample["evidence"] if sample is not None else "",
+        })
 
     @app.route("/api/run", methods=["POST"])
     def api_run():

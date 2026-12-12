@@ -1,0 +1,61 @@
+{% extends "demo_base.html" %}
+{% block title %}Hỏi đáp theo tài liệu{% endblock %}
+{% block scripts %}
+  <script type="application/json" id="context-samples">{{ samples | tojson }}</script>
+  <script src="{{ url_for('static', filename='context.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+  <h1>Hỏi đáp theo tài liệu</h1>
+  <p class="lede">Theo dõi cách Reflexion dùng ghi chú từ lượt trước để trả lời lại cùng một câu hỏi.</p>
+
+  <form id="context-form" class="paper">
+    <fieldset id="controls">
+      <legend class="sr-only">Chuẩn bị câu hỏi</legend>
+      <div class="picker">
+        <span id="picker-title" class="label">Chọn đề bài</span>
+        <div id="sample-picker" role="group" aria-labelledby="picker-title">
+          {% for id, sample in samples.items() %}
+          <button type="button" data-sample="{{ id }}">{{ sample.title }}</button>
+          {% endfor %}
+          <button type="button" data-sample="">Tự nhập</button>
+        </div>
+      </div>
+      <article id="preview" class="reading">
+        <h2 id="sample-question"></h2>
+        <h3>Ngữ cảnh</h3>
+        <p class="document" id="sample-document"></p>
+        <small id="source-name"></small> <a id="source-link" target="_blank" rel="noopener noreferrer" hidden>Mở nguồn ↗</a>
+        <p class="gold">Đáp án chuẩn <strong id="sample-reference"></strong></p>
+      </article>
+      <div id="editor" class="reading fields" hidden>
+        <label>Ngữ cảnh<textarea id="document" rows="4" required></textarea></label>
+        <label>Câu hỏi<textarea id="question" rows="2" required></textarea></label>
+        <label>Đáp án chuẩn (tùy chọn)<input id="reference"></label>
+        <small>Bỏ trống đáp án để nhận một câu trả lời chưa chấm điểm.</small>
+        <details><summary>Cấu hình API Groq</summary>
+          <label>Khóa API<input id="groq-key" type="password" autocomplete="off" placeholder="Để trống nếu máy chủ đã có khóa"></label>
+        </details>
+      </div>
+      <footer class="actions">
+        <span id="mode-info"></span>
+        <button type="button" id="edit-sample" class="text-button">Thử với LLM thật</button>
+        <button type="submit" id="run-button" class="primary">Chạy mô phỏng →</button>
+      </footer>
+    </fieldset>
+    <p id="run-error" class="error" role="alert" hidden></p>
+    <span id="run-status" class="sr-only" role="status"></span>
+  </form>
+
+  <section id="output" class="paper" hidden aria-labelledby="output-title">
+    <div class="output-header">
+      <button id="back" type="button" class="text-button">← Quay lại đề bài</button>
+      <span id="run-mode"></span>
+    </div>
+    <div class="reading">
+      <h2 id="output-title" tabindex="-1"></h2>
+      <p class="gold" id="comparison"></p>
+      <ol id="trace" aria-label="Các lượt trả lời"></ol>
+      <details id="evidence" hidden><summary>Đoạn tài liệu dùng để đối chiếu</summary><blockquote id="evidence-text"></blockquote></details>
+    </div>
+  </section>
+{% endblock %}
