@@ -8,7 +8,7 @@
 flowchart TD
     Input["Đầu vào của một lượt chạy"] --> Kind{"Bạn đưa vào gì?"}
     Kind -->|"Đặc tả hàm Python"| Prog["Nhánh lập trình"]
-    Kind -->|"Câu hỏi và đáp án đối chiếu"| QA["Nhánh hỏi đáp"]
+    Kind -->|"Câu hỏi tự nhập hoặc đề HotPotQA"| QA["Nhánh hỏi đáp"]
     Prog --> Code["Sinh mã, chạy test nội bộ, sửa và chọn mã"]
     QA --> Answer["Đọc ngữ cảnh hoặc tra cứu, trả lời và đối chiếu"]
     Code --> Grade["Bộ chấm chuẩn chạy trên bản mã đã chọn"]
@@ -19,6 +19,8 @@ flowchart TD
 Trong cả hai nhánh, **lượt 2 vẫn xử lý đúng bài hoặc câu hỏi ở lượt 1**. Lượt sau có thêm thông tin từ lần thử trước. Phần thông tin đó đi vào prompt dưới dạng văn bản, còn trọng số LLM giữ nguyên. Một bài mới bắt đầu với bộ nhớ mới trong cấu hình thực nghiệm chính. [Vòng lặp dùng chung](src/core/reflexion.py#L87)
 
 ## 2. Pipeline lập trình từ đề đến điểm cuối
+
+**Giới hạn theo cấu hình.** Thực nghiệm FIFO trên 96 bài HumanEval trong báo cáo dùng tối đa **3 lượt**. [Demo HumanEval](web/app.py#L367) và [thí nghiệm đối chứng bộ nhớ](scripts/run_memory_experiment.py#L43) dùng tối đa **4 lượt**. Chỉ chế độ `evidence` đối chiếu từng test trước và sau từ lượt 2 để cập nhật bằng chứng cho ghi chú. Mỗi giới hạn đều tính cả lượt sinh mã đầu tiên.
 
 ~~~mermaid
 flowchart TD
@@ -70,6 +72,40 @@ Quy định cho phép ca mới bắt đầu đúng lúc ca trước kết thúc.
 4. **Chọn mã.** Nếu trong ví dụ chỉ dùng hai test trên, bản đầu đạt 1/2 còn bản sửa đạt 2/2. Chọn bản sửa và đem đi chấm thêm trên các ca khác đã chuẩn bị riêng.
 
 Đây là ví dụ minh họa để đọc luồng. Với một đề tự thiết kế, quy định đặt phòng là căn cứ để người viết test xác nhận kết quả kỳ vọng.
+
+### So sánh với pipeline hỏi đáp Reflexion
+
+Với câu hỏi tự nhập trên trang chính, người dùng chỉ cần nhập câu hỏi. Hệ thống tra web một lần nếu thiếu ngữ cảnh, rồi dùng lại tài liệu đó trong các lượt sửa. Với HotPotQA, tập dữ liệu đã cung cấp đáp án cho bộ chấm. [Mục 7](#7-pipeline-hỏi-đáp-và-tra-cứu-tài-liệu) mô tả chi tiết cách CoT và ReAct tìm thông tin.
+
+~~~mermaid
+flowchart TD
+    A{"Nguồn câu hỏi?"} -->|Tự nhập| B{"Có ngữ cảnh?"}
+    B -->|Có| C["Dùng tài liệu đã nhập"]
+    B -->|Không| D["Tự động tra web"]
+    D -->|Có nguồn| C1["Ghép các đoạn trích làm ngữ cảnh"]
+    D -->|Không có nguồn| X["Dừng trước lượt 1 và báo chưa tìm được nguồn"]
+    A -->|HotPotQA| E["CoT đọc đề hoặc ReAct tra cứu từng bước"]
+    C --> F["Actor trả lời câu hỏi"]
+    C1 --> F
+    E --> F
+    F --> G{"Có đáp án chuẩn?"}
+    G -->|Có| H["Evaluator tính Exact Match và F1"]
+    H -->|EM = 1| K["Trả câu trả lời đã khớp"]
+    H -->|EM = 0| M{"Còn lượt và chưa chạm ngưỡng dừng?"}
+    G -->|Không| I["Reviewer đối chiếu câu trả lời với tài liệu"]
+    I -->|accept| J["Trả câu trả lời có căn cứ"]
+    I -->|insufficient| L["Báo tài liệu chưa đủ thông tin"]
+    I -->|revise hoặc uncertain| M
+    M -->|Có| N["Reflector phân tích lỗi và viết ghi chú"]
+    N --> O["Bộ nhớ chọn ghi chú cho lượt tiếp theo"]
+    O --> P["Actor đọc lại cùng câu hỏi và ghi chú, tra cứu lại nếu dùng ReAct"]
+    P --> F
+    M -->|Không| Q["Có đáp án chuẩn thì trả bản cuối kèm điểm, nếu không thì báo chưa đủ căn cứ"]
+~~~
+
+**Hỏi đáp tự nhập** có tối đa **3 lượt** gồm một lần trả lời và hai lần sửa. `accept` cần trích dẫn kiểm chứng được trong ngữ cảnh. `insufficient` là kết luận thiếu dữ kiện, không phải xác nhận một đáp án đúng. Nếu sau lượt cuối vẫn cần sửa hoặc chưa xác minh được, giao diện báo “Chưa có câu trả lời đủ căn cứ.” [Luồng hiển thị từng bước](web/app.py#L173) · [Bộ rà soát](src/reasoning/review.py)
+
+**HotPotQA với Reflexion** dừng khi EM bằng 1, khi sai 3 lượt liên tiếp hoặc khi hết số lượt cấu hình, tùy điều kiện nào đến trước. F1 đo mức trùng từ. Hệ thống trả câu trả lời ở lượt cuối và ghi F1 cao nhất để phân tích, không chọn lại câu có F1 cao nhất. [Cấu hình HotPotQA](web/app.py#L707) · [Kết quả từng lượt](src/reasoning/agent.py#L278)
 
 ## 3. Các thành phần trong code
 
@@ -142,6 +178,8 @@ Cách nộp cũ lấy lượt 3 và trượt cả hai bộ chấm. Cách mới l
 
 ## 7. Pipeline hỏi đáp và tra cứu tài liệu
 
+Sơ đồ dưới đây dành cho **HotPotQA có đáp án chuẩn**. Luồng tự nhập trên trang chính nằm ngay sau phần lập trình ở mục 2.
+
 Nhánh hỏi đáp dùng chung vòng **trả lời → đánh giá → ghi chú → thử lại**. Bên trong mỗi lần trả lời, chế độ ReAct có thể tìm và đọc tài liệu qua nhiều bước. Một lượt trả lời có thể dùng nhiều lần tra cứu, còn lượt sau là lần trả lời lại **cùng câu hỏi**.
 
 ~~~mermaid
@@ -167,31 +205,16 @@ flowchart TD
 | Cần phân biệt | Cách dự án xử lý |
 | --- | --- |
 | **Nguồn để tìm thông tin** | ReAct dùng `Search` để tìm trang hoặc đoạn văn, rồi dùng `Lookup` để đọc chỗ chứa từ khóa. Mặc định tra các đoạn văn cục bộ. Chế độ `wikipedia` gọi API Wikipedia và có thể quay về dữ liệu cục bộ khi yêu cầu mạng lỗi. |
-| **Đáp án để tính điểm** | HotPotQA có đáp án chuẩn trong dữ liệu. Mục hỏi đáp tự nhập hiện yêu cầu nhập cả câu hỏi lẫn đáp án chuẩn. Evaluator so khớp đáp án đã chuẩn hóa bằng Exact Match để quyết định đạt hoặc trượt, đồng thời ghi Token F1 để đo mức trùng từ. |
+| **Đáp án để tính điểm** | HotPotQA có đáp án chuẩn trong dữ liệu. Nếu tự tạo đề trong chế độ chấm HotPotQA, cần cung cấp đáp án để tính EM và Token F1. Trang hỏi đáp tự nhập có thể chạy mà không cần đáp án chuẩn. |
 | **Bài học cho lượt tiếp theo** | Nếu câu trả lời trượt và còn lượt ở chế độ Reflexion, LLM xem lại câu hỏi và dấu vết trả lời để ghi cách tìm hoặc đọc dữ liệu tốt hơn. Lượt sau tiếp tục trả lời cùng câu hỏi. |
 
-[Actor và bộ chấm hỏi đáp](src/reasoning/agent.py#L15) · [Thao tác tra Wikipedia](src/reasoning/wiki_env.py#L116) · [Đầu vào cho câu hỏi tự nhập](web/app.py#L289)
+[Actor và bộ chấm hỏi đáp](src/reasoning/agent.py#L15) · [Thao tác tra Wikipedia](src/reasoning/wiki_env.py#L116) · [Đầu vào cho câu hỏi tự nhập](web/app.py#L542)
 
 ### Ví dụ với câu World Cup 2022
 
 **Câu hỏi** là *“Đội nào vô địch World Cup nam năm 2022?”*. ReAct có thể tìm bài về giải năm 2022 rồi đọc đoạn nói về nhà vô địch. Nếu lượt đầu trả **Pháp** và người dùng đã nhập **Argentina** làm đáp án chuẩn, bộ chấm cho trượt. Ghi chú cho lượt sau có thể là *“Đọc mục xếp hạng cuối cùng để xác định đội vô địch. Một đội đá chung kết có thể là á quân.”* Nguồn chính thức của FIFA xác nhận **Argentina**. [Trang kết quả FIFA](https://www.fifa.com/en/tournaments/mens/worldcup/qatar2022)
 
-### Thiết kế thêm nếu chỉ có câu hỏi và chưa có đáp án chuẩn
-
-Luồng dưới đây là **đề xuất mở rộng** cho hỏi đáp ngoài HotPotQA. Nhánh tìm kiếm web tổng quát và kiểm tra câu trả lời theo bằng chứng chưa được nối vào bộ chấm hiện tại.
-
-~~~mermaid
-flowchart TD
-    Q["Câu hỏi mới chưa có đáp án chuẩn"] --> Search["Tìm tài liệu phù hợp với câu hỏi"]
-    Search --> Match["Kiểm tra đúng đối tượng, sự kiện, năm và nguồn"]
-    Match --> Proof{"Đoạn trích đủ để xác minh?"}
-    Proof -->|"Có"| Reply["Trả lời kèm đoạn bằng chứng hoặc liên kết"]
-    Proof -->|"Chưa"| Retry{"Còn lượt tra?"}
-    Retry -->|"Còn"| Search
-    Retry -->|"Hết"| Unknown["Báo chưa đủ căn cứ để xác minh"]
-~~~
-
-Với World Cup 2022, trước hết phải tìm đúng **giải và năm**. Trong các nguồn cùng đúng phạm vi, ưu tiên kết quả FIFA vì đây là đơn vị tổ chức. Tiêu chí này dùng để **chọn nguồn**. Các hệ số 0,45, 0,30 và 0,25 trong mục bộ nhớ dùng để **chọn ghi chú** cho lượt sau.
+Với cùng câu hỏi trên trang chính, nếu để trống ngữ cảnh và không cung cấp đáp án, hệ thống tra web rồi rà soát câu trả lời theo các đoạn tìm được. Trạng thái được chấp nhận chỉ cho biết câu trả lời đã qua rà soát theo nguồn, không tương đương với EM bằng 1.
 
 ## 8. Phần đã đo và phần cần đối chứng
 

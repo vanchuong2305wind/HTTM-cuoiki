@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="2120" viewBox="0 0 2400 2120" font-family="Calibri, Arial, sans-serif" text-anchor="middle">
+<title>Kiến trúc chi tiết hệ thống Reflexion</title>
+<defs><marker id="blue" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#175581"/></marker><marker id="green" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#007460"/></marker><marker id="gold" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#985300"/></marker><marker id="purple" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#6740A7"/></marker><marker id="gray" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#41566B"/></marker><marker id="red" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#A23D2C"/></marker><marker id="white" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#fff"/></marker></defs>
+<rect width="2400" height="2120" fill="white"/>
+<text x="1200" y="63" font-size="51" font-weight="bold" fill="#132F46">REFLEXION   /   KIẾN TRÚC VÀ LUỒNG XỬ LÝ</text>
+<text x="1200" y="110" font-size="28" font-weight="normal" fill="#41566B">Các hệ thống thông minh     ·     Nhóm 06     ·     Tác tử rút kinh nghiệm qua từng lượt và giữ nguyên trọng số mô hình</text>
+<rect x="585" y="151" width="1230" height="108" rx="12" fill="#F0F4F8" stroke="#41566B" stroke-width="2.6"/>
+<text x="1200" y="197.46" font-size="32" font-weight="bold" fill="#41566B">Chọn nhiệm vụ, mô hình và giới hạn số lượt</text>
+<text x="1200" y="230.46" font-size="27" font-weight="normal" fill="#132F46">ReflexionRunner khởi tạo bộ nhớ riêng cho từng bài. Lượt sau đọc lại ghi chú đã chọn.</text>
+<polyline points="1200 259 1200 290 588 290 588 336" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<polyline points="1200 290 1810 290 1810 336" fill="none" stroke="#6740A7" stroke-width="3" marker-end="url(#purple)"/>
+<polyline points="1200 330 1200 1580" fill="none" stroke="#41566B" stroke-width="1.5" />
+<rect x="73" y="337.5" width="1030" height="105" rx="12" fill="#EDF6FE" stroke="#175581" stroke-width="2.6"/>
+<text x="588" y="382.24" font-size="33" font-weight="bold" fill="#175581">01    LẬP TRÌNH PYTHON</text>
+<text x="588" y="416.24" font-size="28" font-weight="normal" fill="#132F46">Đề bài và tên hàm  ·  Chọn Base hoặc Reflexion</text>
+<rect x="1295" y="337.5" width="1030" height="105" rx="12" fill="#F4F0FE" stroke="#6740A7" stroke-width="2.6"/>
+<text x="1810" y="382.24" font-size="33" font-weight="bold" fill="#6740A7">02    HỎI ĐÁP HOTPOTQA</text>
+<text x="1810" y="416.24" font-size="28" font-weight="normal" fill="#132F46">Câu hỏi và tài liệu  ·  Giữ nguyên chiến lược suy luận trong các lượt</text>
+<polyline points="215 443 215 507" fill="none" stroke="#41566B" stroke-width="3" marker-end="url(#gray)"/>
+<polyline points="695 443 695 507" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<rect x="50" y="509" width="300" height="132" rx="12" fill="#F0F4F8" stroke="#41566B" stroke-width="2.6"/>
+<text x="200" y="551.4" font-size="30" font-weight="bold" fill="#41566B">Base</text>
+<text x="200" y="583.4" font-size="26" font-weight="normal" fill="#132F46">Sinh mã một lần.</text>
+<text x="200" y="615.4" font-size="26" font-weight="normal" fill="#132F46">Nộp ngay bản đầu.</text>
+<rect x="417.5" y="509" width="555" height="132" rx="12" fill="#EDF6FE" stroke="#175581" stroke-width="2.6"/>
+<text x="695" y="552.4" font-size="30" font-weight="bold" fill="#175581">Reflexion · Tạo bộ kiểm thử</text>
+<text x="695" y="583.4" font-size="25" font-weight="normal" fill="#132F46">Lọc cú pháp, loại ca trùng và giữ tối đa 6 ca.</text>
+<text x="695" y="614.4" font-size="25" font-weight="normal" fill="#132F46">Dùng lại cùng bộ ca cho mọi lượt.</text>
+<polyline points="695 641 695 693" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<rect x="417.5" y="695" width="555" height="100" rx="12" fill="#EDF6FE" stroke="#175581" stroke-width="2.6"/>
+<text x="695" y="737.12" font-size="29" font-weight="bold" fill="#175581">Actor · Viết mã lần đầu</text>
+<text x="695" y="769.12" font-size="26" font-weight="normal" fill="#132F46">Mô hình nhận đặc tả hàm từ đề bài.</text>
+<polyline points="695 795 695 846" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<rect x="417.5" y="848" width="555" height="124" rx="12" fill="#EDF6FE" stroke="#175581" stroke-width="2.6"/>
+<text x="695" y="887.12" font-size="29" font-weight="bold" fill="#175581">Evaluator · Chạy từng ca riêng</text>
+<text x="695" y="918.12" font-size="25" font-weight="normal" fill="#132F46">Giới hạn 3 giây mỗi ca. Ghi kết quả và lỗi.</text>
+<text x="695" y="949.12" font-size="25" font-weight="normal" fill="#132F46">Điểm bằng số ca đạt chia số ca có kết quả.</text>
+<polyline points="695 972 695 1023" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<polygon points="695 1025 930 1105 695 1185 460 1105" fill="#FFF3C8" stroke="#985300" stroke-width="2.6"/>
+<text x="695" y="1099" font-size="27" font-weight="bold" fill="#985300">Đạt mọi ca hoặc</text>
+<text x="695" y="1132" font-size="27" font-weight="bold" fill="#985300">hết 3 lượt?</text>
+<polyline points="460 1105 419 1105" fill="none" stroke="#985300" stroke-width="3" marker-end="url(#gold)"/>
+<text x="461" y="1077" font-size="25" font-weight="bold" fill="#985300">Chưa</text>
+<rect x="59" y="1040" width="358" height="130" rx="12" fill="#FFF3C8" stroke="#985300" stroke-width="2.6"/>
+<text x="238" y="1082.56" font-size="27" font-weight="bold" fill="#985300">Reflector · Ghi lỗi</text>
+<text x="238" y="1112.56" font-size="24" font-weight="normal" fill="#132F46">Phân tích ca trượt đầu tiên.</text>
+<text x="238" y="1142.56" font-size="24" font-weight="normal" fill="#132F46">Lưu cách sửa vào bộ nhớ.</text>
+<polyline points="238 1040 238 977" fill="none" stroke="#985300" stroke-width="3" marker-end="url(#gold)"/>
+<rect x="58" y="845" width="318" height="130" rx="12" fill="#EDF6FE" stroke="#175581" stroke-width="2.6"/>
+<text x="217" y="886.84" font-size="28" font-weight="bold" fill="#175581">Actor · Sửa mã</text>
+<text x="217" y="917.84" font-size="25" font-weight="normal" fill="#132F46">Đọc đề, mã cũ, phản hồi</text>
+<text x="217" y="948.84" font-size="25" font-weight="normal" fill="#132F46">và ghi chú đã chọn.</text>
+<polyline points="376 910 416 910" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<polyline points="695 1185 695 1238" fill="none" stroke="#007460" stroke-width="3" marker-end="url(#green)"/>
+<text x="734" y="1221" font-size="26" font-weight="bold" fill="#007460">Có</text>
+<rect x="290" y="1240" width="810" height="120" rx="12" fill="#E9F8F2" stroke="#007460" stroke-width="2.6"/>
+<text x="695" y="1276.12" font-size="29" font-weight="bold" fill="#007460">Chọn bản có điểm nội bộ cao nhất</text>
+<text x="695" y="1308.12" font-size="26" font-weight="normal" fill="#132F46">Hòa điểm thì lấy bản sớm nhất. Nếu mọi lượt đều thiếu kết quả</text>
+<text x="695" y="1340.12" font-size="26" font-weight="normal" fill="#132F46">từng ca, hệ thống lấy bản cuối.</text>
+<polyline points="695 1360 695 1478" fill="none" stroke="#007460" stroke-width="3" marker-end="url(#green)"/>
+<rect x="61" y="1480" width="1054" height="100" rx="12" fill="#E9F8F2" stroke="#007460" stroke-width="2.6"/>
+<text x="588" y="1522.4" font-size="30" font-weight="bold" fill="#007460">Chấm độc lập bằng HumanEval và HumanEval+</text>
+<text x="588" y="1554.4" font-size="26" font-weight="normal" fill="#132F46">Cả hai bộ chấm nhận cùng một bản nộp. Kết quả chỉ dùng để báo cáo.</text>
+<polyline points="200 641 200 700 32 700 32 1420 200 1420 200 1478" fill="none" stroke="#41566B" stroke-width="3" marker-end="url(#gray)"/>
+<polyline points="1450 443 1450 507" fill="none" stroke="#6740A7" stroke-width="3" marker-end="url(#purple)"/>
+<polyline points="1920 443 1920 507" fill="none" stroke="#6740A7" stroke-width="3" marker-end="url(#purple)"/>
+<rect x="1292.5" y="509" width="315" height="132" rx="12" fill="#F4F0FE" stroke="#6740A7" stroke-width="2.6"/>
+<text x="1450" y="551.84" font-size="28" font-weight="bold" fill="#6740A7">CoT · Suy luận</text>
+<text x="1450" y="582.84" font-size="25" font-weight="normal" fill="#132F46">Đọc ngữ cảnh có sẵn</text>
+<text x="1450" y="613.84" font-size="25" font-weight="normal" fill="#132F46">và trả lời trực tiếp.</text>
+<rect x="1670" y="509" width="500" height="132" rx="12" fill="#EDF6FE" stroke="#175581" stroke-width="2.6"/>
+<text x="1920" y="552.12" font-size="29" font-weight="bold" fill="#175581">ReAct · Chọn hành động</text>
+<text x="1920" y="583.12" font-size="25" font-weight="normal" fill="#132F46">Đọc câu hỏi, ghi chú và các bước đã làm.</text>
+<text x="1920" y="614.12" font-size="25" font-weight="normal" fill="#132F46">Tối đa 6 hành động trong một lượt.</text>
+<polyline points="1865 641 1865 687 1745 687 1745 726" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<polyline points="1865 687 2095 687 2095 726" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<rect x="1587.5" y="728" width="315" height="134" rx="12" fill="#EDF6FE" stroke="#175581" stroke-width="2.6"/>
+<text x="1745" y="772.12" font-size="29" font-weight="bold" fill="#175581">Search</text>
+<text x="1745" y="803.12" font-size="25" font-weight="normal" fill="#132F46">Tìm và mở trang</text>
+<text x="1745" y="834.12" font-size="25" font-weight="normal" fill="#132F46">liên quan đến câu hỏi.</text>
+<rect x="1937.5" y="728" width="315" height="134" rx="12" fill="#EDF6FE" stroke="#175581" stroke-width="2.6"/>
+<text x="2095" y="772.12" font-size="29" font-weight="bold" fill="#175581">Lookup</text>
+<text x="2095" y="803.12" font-size="25" font-weight="normal" fill="#132F46">Tìm từ khóa trong</text>
+<text x="2095" y="834.12" font-size="25" font-weight="normal" fill="#132F46">trang đang mở.</text>
+<polyline points="1745 862 1745 915" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<polyline points="2095 862 2095 915" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<rect x="1590" y="917" width="660" height="116" rx="12" fill="#EDF6FE" stroke="#175581" stroke-width="2.6"/>
+<text x="1920" y="967.12" font-size="29" font-weight="bold" fill="#175581">Quan sát · Đọc đoạn trích</text>
+<text x="1920" y="999.12" font-size="26" font-weight="normal" fill="#132F46">Thêm kết quả vào lịch sử của lượt hiện tại.</text>
+<polyline points="2250 975 2293 975 2293 575 2171 575" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<polyline points="1670 575 1640 575 1640 672 1525 672 1525 1093" fill="none" stroke="#007460" stroke-width="3" marker-end="url(#green)"/>
+<text x="1446" y="790" font-size="27" font-weight="bold" fill="#007460">Finish</text>
+<text x="1446" y="824" font-size="25" font-weight="normal" fill="#007460">hoặc hết</text>
+<text x="1446" y="855" font-size="25" font-weight="normal" fill="#007460">bước</text>
+<polyline points="1320 641 1320 1155 1403 1155" fill="none" stroke="#6740A7" stroke-width="3" marker-end="url(#purple)"/>
+<rect x="1405" y="1095" width="830" height="120" rx="12" fill="#F4F0FE" stroke="#6740A7" stroke-width="2.6"/>
+<text x="1820" y="1131.12" font-size="29" font-weight="bold" fill="#6740A7">Evaluator · So đáp án với đáp án chuẩn</text>
+<text x="1820" y="1163.12" font-size="26" font-weight="normal" fill="#132F46">Exact Match kiểm tra khớp sau chuẩn hóa. F1 đo mức trùng từ.</text>
+<text x="1820" y="1195.12" font-size="26" font-weight="normal" fill="#132F46">Nếu hết bước trước khi gửi, hệ thống chấm câu trả lời rỗng.</text>
+<polyline points="1710 1215 1710 1258" fill="none" stroke="#6740A7" stroke-width="3" marker-end="url(#purple)"/>
+<polygon points="1710 1260 1957 1340 1710 1420 1463 1340" fill="#FFF3C8" stroke="#985300" stroke-width="2.6"/>
+<text x="1710" y="1333" font-size="27" font-weight="bold" fill="#985300">Khớp hoặc đã</text>
+<text x="1710" y="1365" font-size="27" font-weight="bold" fill="#985300">đến giới hạn?</text>
+<polyline points="1957 1340 2018 1340" fill="none" stroke="#985300" stroke-width="3" marker-end="url(#gold)"/>
+<text x="1982" y="1317" font-size="24" font-weight="bold" fill="#985300">Chưa</text>
+<rect x="2020" y="1251" width="290" height="178" rx="12" fill="#FFF3C8" stroke="#985300" stroke-width="2.6"/>
+<text x="2165" y="1302.84" font-size="28" font-weight="bold" fill="#985300">Reflexion</text>
+<text x="2165" y="1332.84" font-size="24" font-weight="normal" fill="#132F46">Xem lại các bước.</text>
+<text x="2165" y="1362.84" font-size="24" font-weight="normal" fill="#132F46">Ghi điều cần tra lại</text>
+<text x="2165" y="1392.84" font-size="24" font-weight="normal" fill="#132F46">cho lượt tiếp theo.</text>
+<polyline points="2310 1340 2365 1340 2365 390 2327 390" fill="none" stroke="#985300" stroke-width="3" marker-end="url(#gold)"/>
+<polyline points="1710 1420 1710 1478" fill="none" stroke="#007460" stroke-width="3" marker-end="url(#green)"/>
+<text x="1747" y="1460" font-size="26" font-weight="bold" fill="#007460">Có</text>
+<rect x="1295" y="1480" width="1030" height="100" rx="12" fill="#E9F8F2" stroke="#007460" stroke-width="2.6"/>
+<text x="1810" y="1522.4" font-size="30" font-weight="bold" fill="#007460">Trả đáp án và lưu điểm</text>
+<text x="1810" y="1554.4" font-size="26" font-weight="normal" fill="#132F46">Ứng dụng dừng khi khớp đáp án, sai 3 lượt liên tiếp hoặc hết 4 lượt.</text>
+<polyline points="588 1580 588 1670 697 1670" fill="none" stroke="#007460" stroke-width="3" marker-end="url(#green)"/>
+<polyline points="1810 1580 1810 1670 1703 1670" fill="none" stroke="#007460" stroke-width="3" marker-end="url(#green)"/>
+<rect x="700" y="1617" width="1000" height="106" rx="12" fill="#F0F4F8" stroke="#41566B" stroke-width="2.6"/>
+<text x="1200" y="1662.18" font-size="31" font-weight="bold" fill="#41566B">Nhật ký thí nghiệm · records.jsonl và summary.json</text>
+<text x="1200" y="1695.18" font-size="27" font-weight="normal" fill="#132F46">Lưu lời giải, lịch sử từng lượt, điểm số và lượng token đã dùng.</text>
+<polyline points="60 1765 2340 1765" fill="none" stroke="#41566B" stroke-width="1.5" />
+<text x="1200" y="1823" font-size="36" font-weight="bold" fill="#132F46">SMART MEMORY    /    CÁCH CHỌN GHI CHÚ CHO LƯỢT SAU</text>
+<rect x="57" y="1865" width="468" height="150" rx="12" fill="#FFF3C8" stroke="#985300" stroke-width="2.6"/>
+<text x="291" y="1917.12" font-size="29" font-weight="bold" fill="#985300">1   Tách thông tin</text>
+<text x="291" y="1948.12" font-size="25" font-weight="normal" fill="#132F46">Loại lỗi, nguyên nhân và quy tắc sửa.</text>
+<text x="291" y="1979.12" font-size="25" font-weight="normal" fill="#132F46">Gắn với ca kiểm thử mục tiêu.</text>
+<polyline points="525 1940 573 1940" fill="none" stroke="#985300" stroke-width="3" marker-end="url(#gold)"/>
+<rect x="576" y="1865" width="520" height="150" rx="12" fill="#FFF3C8" stroke="#985300" stroke-width="2.6"/>
+<text x="836" y="1917.12" font-size="29" font-weight="bold" fill="#985300">2   Gộp ghi chú gần trùng</text>
+<text x="836" y="1948.12" font-size="25" font-weight="normal" fill="#132F46">Cùng mục tiêu và điều kiện so sánh,</text>
+<text x="836" y="1979.12" font-size="25" font-weight="normal" fill="#132F46">độ tương đồng cosine từ 0,78.</text>
+<polyline points="1096 1940 1144 1940" fill="none" stroke="#985300" stroke-width="3" marker-end="url(#gold)"/>
+<rect x="1147" y="1865" width="616" height="150" rx="12" fill="#EDF6FE" stroke="#175581" stroke-width="2.6"/>
+<text x="1455" y="1917.12" font-size="29" font-weight="bold" fill="#175581">3   Xếp hạng theo điểm ưu tiên</text>
+<text x="1455" y="1948.12" font-size="25" font-weight="normal" fill="#132F46">P = 0,45R + 0,30S + 0,25D</text>
+<text x="1455" y="1979.12" font-size="25" font-weight="normal" fill="#132F46">R đo độ liên quan, S đo mức lỗi, D đo độ mới.</text>
+<polyline points="1763 1940 1810 1940" fill="none" stroke="#175581" stroke-width="3" marker-end="url(#blue)"/>
+<rect x="1813" y="1865" width="526" height="150" rx="12" fill="#E9F8F2" stroke="#007460" stroke-width="2.6"/>
+<text x="2076" y="1917.12" font-size="29" font-weight="bold" fill="#007460">4   Đưa vào lượt tiếp theo</text>
+<text x="2076" y="1948.12" font-size="25" font-weight="normal" fill="#132F46">Khi thiếu chỗ, lược nguyên nhân trước.</text>
+<text x="2076" y="1979.12" font-size="25" font-weight="normal" fill="#132F46">Giữ lại quy tắc nếu còn đủ token.</text>
+<text x="1200" y="2079" font-size="25" font-weight="normal" fill="#41566B">Giới hạn số lượt trong hình lấy từ thí nghiệm Python và cấu hình HotPotQA trên web. Các cấu hình khác có thể dùng giới hạn riêng.</text>
+</svg>
